@@ -6,6 +6,7 @@ import { formatINR } from '../lib/money'
 import { formatQuantity } from '../lib/quantity'
 import Avatar from '../components/Avatar'
 import StatTile from '../components/StatTile'
+import { duePaise } from '../lib/payments'
 
 export default function CustomerDetailPage() {
     const { key } = useParams()
@@ -86,7 +87,8 @@ export default function CustomerDetailPage() {
                     {sales.map((sale) => {
                         const cancelled = sale.status === 'cancelled'
                         const pending = !cancelled && sale.paymentStatus === 'pending'
-                        const bar = cancelled ? 'bg-red-400' : pending ? 'bg-amber-400' : 'bg-emerald-500'
+                        const udhari = !cancelled && sale.keepDue === true && duePaise(sale) > 0
+                        cancelled ? 'bg-red-400' : pending || udhari ? 'bg-amber-400' : 'bg-emerald-500'
                         return (
                             <li key={sale.id}>
                                 <Link
@@ -101,6 +103,11 @@ export default function CustomerDetailPage() {
                                                 {cancelled && (
                                                     <span className="ml-2 rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-semibold text-red-700">
                                                         Cancelled
+                                                    </span>
+                                                )}
+                                                {udhari && (
+                                                    <span className="ml-2 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+                                                        Udhari {formatINR(duePaise(sale))}
                                                     </span>
                                                 )}
                                                 {pending && (

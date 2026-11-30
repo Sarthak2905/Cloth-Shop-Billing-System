@@ -128,6 +128,7 @@ export default function BillingPage() {
     const [search, setSearch] = useState('')
     const [cameraOn, setCameraOn] = useState(false)
     const [payForm, setPayForm] = useState(EMPTY_PAYMENT_FORM)
+    const [keepDue, setKeepDue] = useState(false) // udhari: the customer pays the rest later
     const [payError, setPayError] = useState('')
     const [customer, setCustomer] = useState({ name: '', phone: '' })
     const [saving, setSaving] = useState(false)
@@ -317,6 +318,7 @@ export default function BillingPage() {
         setPrintMsg(null)
         setShowRecord(false)
         setPayForm(EMPTY_PAYMENT_FORM)
+        setKeepDue(false)
         setCustomer({ name: '', phone: '' })
         inputRef.current?.focus({ preventScroll: true })
     }
@@ -343,6 +345,11 @@ export default function BillingPage() {
             return
         }
 
+        const udhari = keepDue && summary.shortPaise > 0 && payments.length > 0
+        if (udhari && !customer.name.trim() && !customer.phone.trim()) {
+            setPayError('Enter the customer name or mobile number, so you can find this udhari later')
+            return
+        }
         setPayError('')
         setSaving(true)
         saleIdRef.current ??= newId()
@@ -352,6 +359,7 @@ export default function BillingPage() {
                 cart: cartRef.current,
                 payments,
                 customer,
+                keepDue: udhari,
             })
             afterSave(sale)
             if (print) await printSale(sale.id)
@@ -530,9 +538,12 @@ export default function BillingPage() {
                                 <>
                                     Received {formatINR(info.receivedPaise)}
                                     {info.changePaise > 0 && ` · Change ${formatINR(info.changePaise)}`}
-                                    {info.shortPaise > 0 && (
-                                        <span className="font-semibold text-amber-700"> · Short {formatINR(info.shortPaise)}</span>
-                                    )}
+                                        {info.shortPaise > 0 && (
+                                            <span className="font-semibold text-amber-700">
+                                                {info.keepDue ? ' · Udhari ' : ' · Short '}
+                                                {formatINR(info.shortPaise)}
+                                            </span>
+                                        )}
                                 </>
                             )}
                         </p>
@@ -660,7 +671,9 @@ export default function BillingPage() {
                     />
                 ) : (
                     <PayBox
-                    
+                            keepDue={keepDue}
+                            onKeepDue={setKeepDue}
+
                         form={payForm}
                         onForm={(next) => {
                             setPayForm(next)

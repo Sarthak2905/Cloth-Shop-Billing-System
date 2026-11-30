@@ -170,6 +170,7 @@ export function saleOp(sale, items) {
         ? { billDiscount: discountOf(sale.billDiscount) }
         : {}),
       ...paymentFields(sale),
+      ...(sale.keepDue === true ? { keepDue: true } : {}),
       claimedTotalPaise: sale.totalPaise,
       ...(sale.replacesSaleId
         ? {
@@ -199,6 +200,7 @@ export function salePaymentOp(sale) {
     data: {
       saleId: sale.id,
       payments: (sale.payments ?? []).map(paymentLineOf),
+      ...(sale.keepDue === true ? { keepDue: true } : {}),
       ...(sale.paymentRecordedAt ? { recordedAt: sale.paymentRecordedAt } : {}),
       rev,
     },

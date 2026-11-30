@@ -120,6 +120,7 @@ export function toLocalSale(s, syncedAt) {
     paymentStatus: s.paymentStatus ?? 'paid',
     receivedPaise: s.receivedPaise ?? 0,
     shortPaise: s.shortPaise ?? 0,
+    keepDue: s.keepDue === true,
     paymentRecordedAt: s.paymentRecordedAt ?? null,
     paymentRev: s.paymentRev ?? 0,
     cancelledAt: s.cancelledAt ?? null,

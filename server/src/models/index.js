@@ -6,6 +6,10 @@ import { Product } from "./Product.js";
 import { Variant, dropLegacyVariantIndexes } from "./Variant.js";
 import { StockMovement } from "./StockMovement.js";
 import "./Counter.js";
+import "./Expense.js";
+import "./Supplier.js";
+import "./Purchase.js";
+import "./SupplierPayment.js";
 import { Sale } from "./Sale.js";
 
 // Builds every unique index up front, so duplicates are refused from the first request.

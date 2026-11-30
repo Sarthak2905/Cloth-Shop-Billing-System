@@ -24,7 +24,14 @@ const paymentSchema = z.object({
 //   payment:  { method, amountTenderedPaise }       one method for the whole bill; cash
 //             must cover the total
 //   neither:  the bill is saved as "payment pending" and paid later
-export async function createSale({ id, cart, payment, payments, customer }) {
+export async function createSale({
+  id,
+  cart,
+  payment,
+  payments,
+  customer,
+  keepDue = false,
+}) {
   if (typeof id !== 'string' || !id) {
     throw new AppError('VALIDATION_ERROR', 'A sale id is required')
   }
@@ -84,7 +91,9 @@ export async function createSale({ id, cart, payment, payments, customer }) {
 
       let paid
       if (Array.isArray(payments)) {
-        paid = summarizePayments(totals.totalPaise, payments)
+                paid = summarizePayments(totals.totalPaise, payments, {
+                  keepDue,
+                })
       } else if (legacy) {
         let tendered = totals.totalPaise
         if (
@@ -149,6 +158,7 @@ export async function createSale({ id, cart, payment, payments, customer }) {
         paymentStatus: paid.status,
         receivedPaise: paid.receivedPaise,
         shortPaise: paid.shortPaise,
+        keepDue: paid.keepDue === true,
         paymentRecordedAt: paid.status === 'paid' ? createdAt : null,
         ...(buyer.name ? { customerName: buyer.name } : {}),
         ...(buyer.phone ? { customerPhone: buyer.phone } : {}),

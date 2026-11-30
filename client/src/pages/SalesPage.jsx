@@ -5,7 +5,7 @@ import { listSales } from '../db/saleRepo'
 import { saleMatches } from '../lib/customer'
 import { formatDateTime } from '../lib/format'
 import { formatINR } from '../lib/money'
-import { paymentText } from '../lib/payments'
+import { duePaise, paymentText } from '../lib/payments'
 import { DATE_CHOICES, inRange, rangeFor, summarizeSales } from '../lib/salesFilter'
 import { inputClass } from '../components/styles'
 
@@ -47,7 +47,7 @@ export default function SalesPage() {
     const sales = useLiveQuery(() => listSales({ limit: everything ? 100000 : 100 }), [everything])
 
     const shown = (sales ?? [])
-        .filter((sale) => filter === 'all' || (sale.paymentStatus === 'pending' && sale.status !== 'cancelled'))
+        .filter((sale) => filter === 'all' || duePaise(sale) > 0)
         .filter((sale) => inRange(sale, range))
         .filter((sale) => saleMatches(sale, search))
     const summary = summarizeSales(shown)
@@ -188,7 +188,8 @@ export default function SalesPage() {
                         {group.sales.map((sale) => {
                             const cancelled = sale.status === 'cancelled'
                             const pending = sale.paymentStatus === 'pending'
-                            const bar = cancelled ? 'bg-red-400' : pending ? 'bg-amber-400' : 'bg-emerald-500'
+                            const udhari = !cancelled && sale.keepDue === true && duePaise(sale) > 0
+                            const bar = cancelled ? 'bg-red-400' : pending || udhari ? 'bg-amber-400' : 'bg-emerald-500'
                             return (
                                 <li key={sale.id}>
                                     <Link
@@ -203,6 +204,14 @@ export default function SalesPage() {
                                                     {cancelled && (
                                                         <span className="ml-2 rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-semibold text-red-700">
                                                             Cancelled
+                                                        </span>
+                                                    )}
+                                                    {udhari && (
+                                                        <span
+                                                            data-testid="udhari-badge"
+                                                            className="ml-2 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800"
+                                                        >
+                                                            Udhari {formatINR(duePaise(sale))}
                                                         </span>
                                                     )}
                                                     {pending && !cancelled && (
@@ -228,7 +237,7 @@ export default function SalesPage() {
                                             <p className="text-sm text-slate-500">
                                                 {formatDateTime(sale.createdAt)} · {sale.itemCount} items
                                                 {!pending && ` · ${paymentText(sale)}`}
-                                                {!pending && !cancelled && sale.shortPaise > 0 && (
+                                                {!pending && !cancelled && !udhari && sale.shortPaise > 0 && (
                                                     <span className="font-medium text-amber-700">
                                                         {' '}
                                                         · Short {formatINR(sale.shortPaise)}

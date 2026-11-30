@@ -13,7 +13,7 @@ const LABEL = { cash: 'Cash', upi: 'UPI', card: 'Card' }
 //   shortPaise    what is still missing. A short bill is accepted (a bargain).
 //   status        'pending' when nothing was received, otherwise 'paid'
 //   summary       { method: 'cash'|'upi'|'card'|'split'|'pending', ... } kept on the bill
-export function summarizePayments(totalPaise, raw) {
+export function summarizePayments(totalPaise, raw, { keepDue = false } = {}) {
   const payments = []
   for (const p of raw ?? []) {
     if (!PAYMENT_METHODS.includes(p?.method))
@@ -53,6 +53,8 @@ export function summarizePayments(totalPaise, raw) {
     changePaise: over,
     shortPaise: Math.max(0, totalPaise - receivedPaise),
     status: payments.length === 0 ? 'pending' : 'paid',
+    keepDue:
+      keepDue === true && payments.length > 0 && totalPaise - receivedPaise > 0,
     summary: {
       method,
       amountTenderedPaise: receivedPaise,
@@ -83,7 +85,17 @@ export function paymentBreakdown(sale) {
     },
   ]
 }
-
+// What a customer still owes on a bill (udhari): the whole total when nothing was paid,
+// the unpaid part when part was paid and the rest is kept as due. A short amount that
+// was accepted (a bargain), a cancelled bill and a fully paid bill owe nothing.
+export function duePaise(sale) {
+  if (!sale || sale.status === 'cancelled') return 0
+  const total = sale.totalPaise ?? 0
+  if (sale.paymentStatus === 'pending') return total
+  if (sale.keepDue === true)
+    return Math.max(0, total - (sale.receivedPaise ?? 0))
+  return 0
+}
 export function paymentInfo(sale) {
   if (sale.paymentStatus === 'pending') {
     return {
@@ -91,6 +103,7 @@ export function paymentInfo(sale) {
       receivedPaise: 0,
       changePaise: 0,
       shortPaise: sale.totalPaise,
+      keepDue: false,
     }
   }
   if (Array.isArray(sale.payments)) {
@@ -99,6 +112,7 @@ export function paymentInfo(sale) {
       receivedPaise: sale.receivedPaise ?? 0,
       changePaise: sale.payment?.changePaise ?? 0,
       shortPaise: sale.shortPaise ?? 0,
+      keepDue: sale.keepDue === true,
     }
   }
   return {
@@ -106,6 +120,7 @@ export function paymentInfo(sale) {
     receivedPaise: sale.payment?.amountTenderedPaise ?? sale.totalPaise,
     changePaise: sale.payment?.changePaise ?? 0,
     shortPaise: 0,
+    keepDue: false,
   }
 }
 

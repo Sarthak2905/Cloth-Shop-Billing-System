@@ -1,6 +1,16 @@
 import { useState, useSyncExternalStore } from 'react'
 import { adminLogin, adminLogout, getAdminState, subscribe, touch } from '../owner/ownerApi'
 import OwnerDashboardPage from './OwnerDashboardPage'
+import OwnerExpensesPage from './OwnerExpensesPage'
+import OwnerPurchasesPage from './OwnerPurchasesPage'
+import OwnerSuppliersPage from './OwnerSuppliersPage'
+
+const TABS = [
+    ['dashboard', 'Dashboard'],
+    ['expenses', 'Expenses'],
+    ['purchases', 'Purchases'],
+    ['suppliers', 'Suppliers'],
+]
 
 function AdminLogin() {
     const [username, setUsername] = useState('')
@@ -73,6 +83,7 @@ function AdminLogin() {
 
 export default function AdminAreaPage() {
     const admin = useSyncExternalStore(subscribe, getAdminState)
+    const [tab, setTab] = useState('dashboard')
 
     if (!admin.token) return <AdminLogin />
 
@@ -91,7 +102,26 @@ export default function AdminAreaPage() {
                     Log out
                 </button>
             </div>
-            <OwnerDashboardPage />
+
+            <nav className="flex gap-1 overflow-x-auto" aria-label="Admin sections">
+                {TABS.map(([id, label]) => (
+                    <button
+                        key={id}
+                        type="button"
+                        onClick={() => setTab(id)}
+                        aria-current={tab === id ? 'page' : undefined}
+                        className={`shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium ${tab === id ? 'bg-blue-600 text-white' : 'text-slate-700 hover:bg-slate-200'
+                            }`}
+                    >
+                        {label}
+                    </button>
+                ))}
+            </nav>
+
+            {tab === 'dashboard' && <OwnerDashboardPage />}
+            {tab === 'expenses' && <OwnerExpensesPage />}
+            {tab === 'purchases' && <OwnerPurchasesPage />}
+            {tab === 'suppliers' && <OwnerSuppliersPage />}
         </div>
     )
 }

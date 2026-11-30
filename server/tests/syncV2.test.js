@@ -662,3 +662,46 @@ test("the old unique indexes on SKU and on product + size are removed from an ol
     }
   }
 });
+
+
+// ------------------------------------------------------------------- udhari
+
+test("udhari: a part payment with keepDue is still owed; paying the rest clears it", async () => {
+  const admin = await createUser();
+  const { variant } = await catalog(admin.token);
+  const sale = saleOp([line(variant, 1)], {
+    payments: [{ method: "cash", amountPaise: 50000 }],
+    keepDue: true,
+  });
+  expect(statuses(await push(admin.token, [sale]))).toEqual(["applied"]);
+  let saved = await saleOf(sale.data.id);
+  expect(saved).toMatchObject({ keepDue: true, receivedPaise: 50000, shortPaise: 29900, totalPaise: 79900 });
+
+  let dash = (await request(app).get("/api/owner/dashboard").set(authHeader(admin.token))).body;
+  expect(dash.customerDues).toEqual({ count: 1, totalPaise: 29900 });
+
+  await push(admin.token, [
+    payOp(sale, [{ method: "cash", amountPaise: 50000 }, { method: "upi", amountPaise: 2000 }], 1, { keepDue: true }),
+  ]);
+  dash = (await request(app).get("/api/owner/dashboard").set(authHeader(admin.token))).body;
+  expect(dash.customerDues).toEqual({ count: 1, totalPaise: 27900 });
+
+  await push(admin.token, [
+    payOp(sale, [{ method: "cash", amountPaise: 50000 }, { method: "upi", amountPaise: 29900 }], 2),
+  ]);
+  saved = await saleOf(sale.data.id);
+  expect(saved).toMatchObject({ keepDue: false, shortPaise: 0, receivedPaise: 79900 });
+  dash = (await request(app).get("/api/owner/dashboard").set(authHeader(admin.token))).body;
+  expect(dash.customerDues).toEqual({ count: 0, totalPaise: 0 });
+});
+
+test("a short amount that was accepted (no keepDue) is not owed, and a pending bill owes its whole total", async () => {
+  const admin = await createUser();
+  const { variant } = await catalog(admin.token);
+  const accepted = saleOp([line(variant, 1)], { payments: [{ method: "cash", amountPaise: 50000 }] });
+  const pending = saleOp([line(variant, 1)]);
+  await push(admin.token, [accepted, pending]);
+  expect((await saleOf(accepted.data.id)).keepDue).toBe(false);
+  const dash = (await request(app).get("/api/owner/dashboard").set(authHeader(admin.token))).body;
+  expect(dash.customerDues).toEqual({ count: 1, totalPaise: 79900 });
+});

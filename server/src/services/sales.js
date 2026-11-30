@@ -402,6 +402,10 @@ async function saveSale({
         paymentStatus: paid.status,
         receivedPaise: paid.receivedPaise,
         shortPaise: paid.shortPaise,
+        keepDue:
+          data.keepDue === true &&
+          paid.status === "paid" &&
+          paid.shortPaise > 0,
         paymentRecordedAt: paid.status === "paid" ? soldAt : null,
         items,
         flags,

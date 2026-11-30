@@ -80,8 +80,11 @@ export async function adminLogin(
   emit()
 }
 
-export async function ownerGet(
+// Every owner call goes through here: GET, POST, PATCH.
+export async function ownerRequest(
+  method,
   path,
+  body,
   { fetchImpl = (...a) => fetch(...a) } = {},
 ) {
   if (!state.token) throw new AuthError('Please sign in as admin')
@@ -89,7 +92,12 @@ export async function ownerGet(
   let response
   try {
     response = await fetchImpl(`${DEFAULT_API_URL}/owner${path}`, {
-      headers: { Authorization: `Bearer ${state.token}` },
+      method,
+      headers: {
+        Authorization: `Bearer ${state.token}`,
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
     })
   } catch {
     throw new NetworkError(
@@ -105,11 +113,20 @@ export async function ownerGet(
     adminLogout() // the login ended or is not an admin: ask again
     throw new AuthError('Admin login ended. Please sign in again.')
   }
+  const details = data?.error?.details
+  const first =
+    Array.isArray(details) && details[0]?.message
+      ? ` (${details[0].message})`
+      : ''
   throw new ApiError(
     response.status,
     data?.error?.code ?? 'HTTP_ERROR',
-    data?.error?.message ?? `The server returned an error (${response.status})`,
+    `${data?.error?.message ?? `The server returned an error (${response.status})`}${first}`,
+    details,
   )
 }
+
+export const ownerGet = (path, options) =>
+  ownerRequest('GET', path, undefined, options)
 
 export const fetchOwnerDashboard = () => ownerGet('/dashboard')

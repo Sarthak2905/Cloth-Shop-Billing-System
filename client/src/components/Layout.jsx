@@ -15,6 +15,7 @@ const LINKS = [
     ['/billing', 'Billing'],
     ['/sales', 'Sales'],
     ['/customers', 'Customers'],
+    ['/udhari', 'Udhari'],
     ['/products', 'Products'],
     ['/labels', 'Labels'],
     ['/settings', 'Settings'],
@@ -35,7 +36,7 @@ function LayoutBody() {
             <header className="shrink-0 border-b border-slate-200 bg-white print:hidden">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
                     <h1 className="shrink-0 text-base font-bold">Clothing POS</h1>
-                    <nav className="order-last flex w-full gap-1 overflow-x-auto md:order-none md:w-auto md:min-w-0 md:flex-1">
+                    <nav className="order-last flex w-full gap-1 overflow-x-auto md:order-0 md:w-auto md:min-w-0 md:flex-1">
                         {LINKS.map(([to, label]) => (
                             <NavLink key={to} to={to} className={linkClass}>
                                 {label}

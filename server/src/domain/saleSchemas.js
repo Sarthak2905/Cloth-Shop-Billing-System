@@ -64,6 +64,8 @@ export const saleCreateSchema = z
       .strict()
       .optional(),
     payments: z.array(paymentLineSchema).max(6).optional(),
+    // the customer paid part and still owes the rest (udhari)
+    keepDue: z.boolean().optional(),
     claimedTotalPaise: paise.optional(),
     // set on a bill that corrects (replaces) an earlier one
     replacesSaleId: z.string().uuid().optional(),

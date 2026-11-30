@@ -16,6 +16,7 @@ import ImportPage from './pages/ImportPage'
 import CustomersPage from './pages/CustomersPage'
 import CustomerDetailPage from './pages/CustomerDetailPage'
 import AdminAreaPage from './pages/AdminAreaPage'
+import UdhariPage from './pages/UdhariPage'
 
 
 export default function App() {
@@ -28,6 +29,7 @@ export default function App() {
         <Route path="/sales/:id" element={<SaleDetailPage />} />
         <Route path="/customers" element={<CustomersPage />} />
         <Route path="/customers/:key" element={<CustomerDetailPage />} />
+        <Route path="/udhari" element={<UdhariPage />} />
         <Route path="/owner" element={<AdminAreaPage />} />
         <Route path="/products" element={<ProductsPage />} />
         <Route path="/stock/new" element={<AddStockPage />} />

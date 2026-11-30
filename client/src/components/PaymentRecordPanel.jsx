@@ -14,12 +14,14 @@ export default function PaymentRecordPanel({ sale, onSaved }) {
     const [form, setForm] = useState(() => formFromSale(sale))
     const [error, setError] = useState('')
     const [saved, setSaved] = useState(false)
+    const [keepDue, setKeepDue] = useState(sale.keepDue === true)
     const [saving, setSaving] = useState(false)
 
     const { payments, error: formError } = paymentsFromForm(form)
     const summary = formError ? null : summarizePayments(sale.totalPaise, payments)
     const statusLine = summary && !summary.error ? paymentStatusText(summary) : null
     const problem = formError ?? summary?.error ?? null
+    const short = Boolean(summary && !summary.error && summary.shortPaise > 0 && payments.length > 0)
 
     function change(next) {
         setForm(next)
@@ -38,7 +40,7 @@ export default function PaymentRecordPanel({ sale, onSaved }) {
         }
         setSaving(true)
         try {
-            const updated = await recordPayments({ saleId: sale.id, payments })
+            const updated = await recordPayments({ saleId: sale.id, payments, keepDue })
             setSaved(true)
             onSaved?.(updated)
         } catch (err) {
@@ -80,6 +82,23 @@ export default function PaymentRecordPanel({ sale, onSaved }) {
             </div>
 
             {statusLine && <p className="text-sm font-semibold">{statusLine}</p>}
+            {short && (
+                <label className="flex items-start gap-2 rounded-lg bg-amber-50 p-2 text-sm text-amber-900">
+                    <input
+                        type="checkbox"
+                        className="mt-1"
+                        checked={keepDue}
+                        onChange={(e) => {
+                            setKeepDue(e.target.checked)
+                            setSaved(false)
+                        }}
+                    />
+                    <span>
+                        <span className="font-semibold">Udhari:</span> the customer will pay the remaining{' '}
+                        {formatINR(summary.shortPaise)} later.
+                    </span>
+                </label>
+            )}
             {(error || problem) && (
                 <p role="alert" className="text-sm text-red-600">
                     {error || problem}

@@ -13,6 +13,14 @@ export const CANCEL_REASONS = [
   'Other',
 ]
 
+// Reasons for cancelling a bill completely (nothing replaces it).
+export const CANCEL_BILL_REASONS = [
+  'Customer returned everything',
+  'Customer changed mind',
+  'Wrong bill / test bill',
+  'Other',
+]
+
 // Opens a saved bill as a draft cart for correction. Prices, tax and discounts are
 // the ones on the old bill, not today's catalogue.
 export async function buildCorrectionCart(saleId) {
@@ -152,6 +160,59 @@ export async function correctSale({
         oldSale: await db.sales.get(oldSaleId),
         duplicate: false,
       }
+    },
+  )
+}
+
+
+
+// Cancels a bill with nothing replacing it, and puts every item back into the stock.
+// One transaction: it all happens, or nothing does. Cancelling twice is refused.
+export async function cancelSale({ saleId, reason }) {
+  const why = String(reason ?? '').trim()
+  if (!why) throw new AppError('VALIDATION_ERROR', 'A reason is required')
+  if (why.length > 80) {
+    throw new AppError(
+      'VALIDATION_ERROR',
+      'The reason is too long (80 characters at most)',
+    )
+  }
+  return db.transaction(
+    'rw',
+    db.sales,
+    db.saleItems,
+    db.variants,
+    db.stockMovements,
+    db.settings,
+    async () => {
+      const sale = await db.sales.get(saleId)
+      if (!sale) throw new AppError('NOT_FOUND', 'Bill not found')
+      if (sale.status === 'cancelled') {
+        throw new AppError(
+          'ALREADY_CANCELLED',
+          `${sale.invoiceNumber} has already been cancelled`,
+        )
+      }
+      const items = await db.saleItems.where('saleId').equals(saleId).toArray()
+      for (const item of items) {
+        // an item deleted from the catalogue since cannot take stock back
+        if (!(await db.variants.get(item.variantId))) continue
+        await adjustStock({
+          variantId: item.variantId,
+          quantityChange: item.quantity,
+          type: 'adjustment',
+          reason: `Bill ${sale.invoiceNumber} cancelled`,
+          referenceId: saleId,
+        })
+      }
+      const changes = {
+        status: 'cancelled',
+        cancelledAt: new Date().toISOString(),
+        cancelReason: why,
+        cancelPending: 1, // the server still has to be told
+      }
+      await db.sales.update(saleId, changes)
+      return { sale: { ...sale, ...changes }, itemsReturned: items.length }
     },
   )
 }

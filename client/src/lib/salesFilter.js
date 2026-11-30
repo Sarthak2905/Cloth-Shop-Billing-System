@@ -1,3 +1,4 @@
+import { duePaise } from './payments.js'
 const DAY_MS = 24 * 60 * 60 * 1000
 
 const startOfDay = (date) =>
@@ -62,7 +63,7 @@ export function summarizeSales(sales) {
     if (sale.status === 'cancelled') continue
     count += 1
     totalPaise += sale.totalPaise
-    if (sale.paymentStatus === 'pending') pendingPaise += sale.totalPaise
+        pendingPaise += duePaise(sale)
   }
   return { count, totalPaise, pendingPaise }
 }

@@ -132,6 +132,35 @@ export default function OwnerDashboardPage() {
 
                     <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
                         <Tile
+                            testId="today-expense"
+                            label="Today's expenses"
+                            value={rupees(data.today.expensePaise)}
+                            sub="Entered under Expenses"
+                        />
+                        <Tile
+                            testId="today-net"
+                            label="Today's net profit"
+                            value={rupees(data.today.netProfitPaise)}
+                            tone={data.today.netProfitPaise < 0 ? 'bad' : 'good'}
+                            sub="Profit minus expenses"
+                        />
+                        <Tile
+                            testId="month-expense"
+                            label="This month's expenses"
+                            value={rupees(data.month.expensePaise)}
+                            sub="Entered under Expenses"
+                        />
+                        <Tile
+                            testId="month-net"
+                            label="This month's net profit"
+                            value={rupees(data.month.netProfitPaise)}
+                            tone={data.month.netProfitPaise < 0 ? 'bad' : 'good'}
+                            sub="Profit minus expenses"
+                        />
+                    </section>
+
+                    <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                        <Tile
                             testId="stock-value"
                             label="Stock value (cost)"
                             value={rupees(data.stock.totalCostValuePaise)}

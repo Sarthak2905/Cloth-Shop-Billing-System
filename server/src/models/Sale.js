@@ -138,6 +138,8 @@ const saleSchema = new Schema(
     },
     receivedPaise: { type: Number, default: 0, validate: wholeNumber },
     shortPaise: { type: Number, default: 0, validate: wholeNumber }, // a bargain: accepted
+    // true = the customer still owes the short amount (udhari); false = it was accepted
+    keepDue: { type: Boolean, default: false },
     paymentRecordedAt: { type: Date, default: null },
     paymentRev: { type: Number, default: 0, validate: wholeNumber },
 
@@ -210,6 +212,7 @@ export function publicSale(
     paymentStatus: sale.paymentStatus ?? "paid",
     receivedPaise: sale.receivedPaise ?? 0,
     shortPaise: sale.shortPaise ?? 0,
+    keepDue: sale.keepDue === true,
     paymentRecordedAt: sale.paymentRecordedAt ?? null,
     flagged: sale.flagged,
     flags: sale.flags.map((flag) => ({

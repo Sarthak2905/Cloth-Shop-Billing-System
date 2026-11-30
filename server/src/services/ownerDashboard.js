@@ -1,6 +1,7 @@
 import { Product } from "../models/Product.js";
 import { Sale } from "../models/Sale.js";
 import { Variant } from "../models/Variant.js";
+import { Expense } from "../models/Expense.js";
 
 const MINUTE = 60000;
 
@@ -19,13 +20,29 @@ export function tzString(offsetMin) {
   return `${sign}${hh}:${mm}`;
 }
 
+// The shop's calendar day as "YYYY-MM-DD".
+export function shopDateKey(now = new Date(), offsetMin = 330) {
+  return new Date(now.getTime() + offsetMin * MINUTE)
+    .toISOString()
+    .slice(0, 10);
+}
+
+async function expenseTotal(fromKey, toKey) {
+  const [row] = await Expense.aggregate([
+    { $match: { status: "active", date: { $gte: fromKey, $lte: toKey } } },
+    { $group: { _id: null, totalPaise: { $sum: "$amountPaise" } } },
+  ]);
+  return row?.totalPaise ?? 0;
+}
+
 // Start of today / yesterday / this month ... as real moments in time.
 export function shopRanges(now = new Date(), offsetMin = 330) {
   const local = new Date(now.getTime() + offsetMin * MINUTE);
   const y = local.getUTCFullYear();
   const m = local.getUTCMonth();
   const d = local.getUTCDate();
-  const at = (yy, mm, dd) => new Date(Date.UTC(yy, mm, dd) - offsetMin * MINUTE);
+  const at = (yy, mm, dd) =>
+    new Date(Date.UTC(yy, mm, dd) - offsetMin * MINUTE);
   return {
     todayStart: at(y, m, d),
     tomorrowStart: at(y, m, d + 1),
@@ -129,17 +146,19 @@ async function lastSevenDays(from, to, offsetMin) {
 }
 
 // Money customers still owe: bills left as "pending", less anything received or let go.
+// Money customers still owe (udhari): bills with nothing received yet, and bills where
+// part was paid and the rest is kept as due. A short amount that was accepted is not owed.
 async function customerDues() {
   const [row] = await Sale.aggregate([
-    { $match: { status: "completed", paymentStatus: "pending" } },
+    {
+      $match: {
+        status: "completed",
+        $or: [{ paymentStatus: "pending" }, { keepDue: true }],
+      },
+    },
     {
       $project: {
-        due: {
-          $subtract: [
-            "$totalPaise",
-            { $add: [{ $ifNull: ["$receivedPaise", 0] }, { $ifNull: ["$shortPaise", 0] }] },
-          ],
-        },
+        due: { $subtract: ["$totalPaise", { $ifNull: ["$receivedPaise", 0] }] },
       },
     },
     { $match: { due: { $gt: 0 } } },
@@ -245,24 +264,47 @@ async function stockSummary() {
 export async function buildDashboard(now = new Date()) {
   const offset = shopOffsetMinutes();
   const r = shopRanges(now, offset);
+  const todayKey = shopDateKey(now, offset);
+  const monthKey = todayKey.slice(0, 7);
+  const lastMonthKey = shopDateKey(r.lastMonthStart, offset).slice(0, 7);
 
-  const [today, yesterday, month, lastMonth, last7Days, dues, stock] =
-    await Promise.all([
-      summarize(r.todayStart, r.tomorrowStart),
-      summarize(r.yesterdayStart, r.todayStart),
-      summarize(r.monthStart, r.nextMonthStart),
-      summarize(r.lastMonthStart, r.monthStart),
-      lastSevenDays(r.weekStart, r.tomorrowStart, offset),
-      customerDues(),
-      stockSummary(),
-    ]);
-
-  return {
-    generatedAt: now.toISOString(),
+  const [
     today,
     yesterday,
     month,
     lastMonth,
+    last7Days,
+    dues,
+    stock,
+    todayExpense,
+    monthExpense,
+    lastMonthExpense,
+  ] = await Promise.all([
+    summarize(r.todayStart, r.tomorrowStart),
+    summarize(r.yesterdayStart, r.todayStart),
+    summarize(r.monthStart, r.nextMonthStart),
+    summarize(r.lastMonthStart, r.monthStart),
+    lastSevenDays(r.weekStart, r.tomorrowStart, offset),
+    customerDues(),
+    stockSummary(),
+    expenseTotal(todayKey, todayKey),
+    expenseTotal(`${monthKey}-01`, `${monthKey}-31`),
+    expenseTotal(`${lastMonthKey}-01`, `${lastMonthKey}-31`),
+  ]);
+
+  // Net profit = profit before expenses minus the shop's expenses.
+  const withExpense = (summary, expensePaise) => ({
+    ...summary,
+    expensePaise,
+    netProfitPaise: summary.profitPaise - expensePaise,
+  });
+
+  return {
+    generatedAt: now.toISOString(),
+    today: withExpense(today, todayExpense),
+    yesterday,
+    month: withExpense(month, monthExpense),
+    lastMonth: withExpense(lastMonth, lastMonthExpense),
     last7Days,
     customerDues: dues,
     stock,

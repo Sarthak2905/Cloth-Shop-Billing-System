@@ -268,6 +268,8 @@ async function applySalePayment(data, req) {
   sale.paymentStatus = paid.status;
   sale.receivedPaise = paid.receivedPaise;
   sale.shortPaise = paid.shortPaise;
+    sale.keepDue =
+      data.keepDue === true && paid.status === "paid" && paid.shortPaise > 0;
   sale.paymentRev = rev;
   sale.paymentRecordedAt =
     paid.status === "paid" ? new Date(data.recordedAt ?? Date.now()) : null;
@@ -282,6 +284,7 @@ async function applySalePayment(data, req) {
       status: paid.status,
       receivedPaise: paid.receivedPaise,
       shortPaise: paid.shortPaise,
+      keepDue: sale.keepDue,
     },
   });
   return { status: "applied" };

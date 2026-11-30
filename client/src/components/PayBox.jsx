@@ -1,6 +1,6 @@
 import PaymentInputs from './PaymentInputs'
 import { EMPTY_PAYMENT_FORM, paymentStatusText, paymentsFromForm } from '../lib/paymentForm'
-import { paiseToRupees } from '../lib/money'
+import { formatINR, paiseToRupees } from '../lib/money'
 import { summarizePayments } from '../lib/payments'
 
 const chip =
@@ -8,8 +8,19 @@ const chip =
 
 // The payment area of the billing screen. Leave the boxes empty to save the bill as
 // "payment pending", or type what was received (cash, UPI and card together).
+// If the customer pays less, tick "Udhari" when he will pay the rest later.
 // `onSave(print)` is called by the two buttons.
-export default function PayBox({ form, onForm, totalPaise, saving, error, disabled, onSave }) {
+export default function PayBox({
+    form,
+    onForm,
+    totalPaise,
+    saving,
+    error,
+    disabled,
+    onSave,
+    keepDue = false,
+    onKeepDue = () => { },
+}) {
     const { payments, error: formError } = paymentsFromForm(form)
     const summary = formError ? null : summarizePayments(totalPaise, payments)
     const problem = formError ?? summary?.error ?? null
@@ -50,6 +61,21 @@ export default function PayBox({ form, onForm, totalPaise, saving, error, disabl
                 <p data-testid="pay-status" className="text-sm text-slate-500">
                     Nothing typed: the bill is saved as payment pending.
                 </p>
+            )}
+
+            {short && (
+                <label className="flex items-start gap-2 rounded-lg bg-amber-50 p-2 text-sm text-amber-900">
+                    <input
+                        type="checkbox"
+                        className="mt-1"
+                        checked={keepDue}
+                        onChange={(e) => onKeepDue(e.target.checked)}
+                    />
+                    <span>
+                        <span className="font-semibold">Udhari:</span> the customer will pay the remaining{' '}
+                        {formatINR(summary.shortPaise)} later. Enter the customer name above.
+                    </span>
+                </label>
             )}
 
             {error && (

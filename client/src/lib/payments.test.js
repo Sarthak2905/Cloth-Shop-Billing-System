@@ -1,4 +1,5 @@
 import {
+  duePaise,
   paymentBreakdown,
   paymentInfo,
   paymentText,
@@ -143,6 +144,7 @@ test('older bills with one payment are still understood', () => {
     receivedPaise: 110000,
     changePaise: 8000,
     shortPaise: 0,
+    keepDue: false,
   })
   expect(paymentText(old)).toBe('Cash')
 })
@@ -172,4 +174,21 @@ test('a pending bill and a split bill are described', () => {
     receivedPaise: 102000,
     shortPaise: 0,
   })
+})
+
+
+test('udhari: keepDue is only kept when part was paid and something is short', () => {
+  const part = summarizePayments(70000, [{ method: 'cash', amountPaise: 60000 }], { keepDue: true })
+  expect(part).toMatchObject({ keepDue: true, shortPaise: 10000, status: 'paid' })
+  expect(summarizePayments(70000, [{ method: 'cash', amountPaise: 60000 }]).keepDue).toBe(false)
+  expect(summarizePayments(70000, [{ method: 'cash', amountPaise: 70000 }], { keepDue: true }).keepDue).toBe(false)
+  expect(summarizePayments(70000, [], { keepDue: true }).keepDue).toBe(false)
+})
+
+test('duePaise: what a customer still owes', () => {
+  expect(duePaise({ totalPaise: 70000, paymentStatus: 'pending' })).toBe(70000)
+  expect(duePaise({ totalPaise: 70000, paymentStatus: 'paid', receivedPaise: 60000, shortPaise: 10000, keepDue: true })).toBe(10000)
+  expect(duePaise({ totalPaise: 70000, paymentStatus: 'paid', receivedPaise: 60000, shortPaise: 10000 })).toBe(0)
+  expect(duePaise({ totalPaise: 70000, paymentStatus: 'pending', status: 'cancelled' })).toBe(0)
+  expect(duePaise({ totalPaise: 70000, payment: { method: 'cash' } })).toBe(0)
 })

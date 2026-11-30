@@ -1,3 +1,4 @@
+import { duePaise } from './payments.js'
 import { AppError } from './errors.js'
 
 export const PHONE_ERROR = 'Enter a 10-digit mobile number (or leave it empty)'
@@ -78,7 +79,7 @@ export function groupCustomers(sales) {
     }
     c.visits += 1
     c.totalPaise += sale.totalPaise
-    if (sale.paymentStatus === 'pending') c.pendingPaise += sale.totalPaise
+        c.pendingPaise += duePaise(sale)
     if (sale.createdAt > c.lastAt) {
       c.lastAt = sale.createdAt
       if (sale.customerName) c.name = sale.customerName // the newest spelling wins

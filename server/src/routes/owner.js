@@ -2,6 +2,9 @@ import { Router } from "express";
 import { requireAuth, requireRole } from "../auth/middleware.js";
 import { asyncHandler } from "../http/asyncHandler.js";
 import { buildDashboard } from "../services/ownerDashboard.js";
+import { ownerExpensesRouter } from "./ownerExpenses.js";
+import { ownerPurchasesRouter } from "./ownerPurchases.js";
+import { ownerSuppliersRouter } from "./ownerSuppliers.js";
 
 // Everything in the owner area is for the admin only. A cashier gets a 403.
 export function ownerRouter(config) {
@@ -15,6 +18,10 @@ export function ownerRouter(config) {
       res.json(await buildDashboard());
     }),
   );
+
+  router.use("/expenses", ownerExpensesRouter());
+    router.use("/suppliers", ownerSuppliersRouter());
+    router.use("/purchases", ownerPurchasesRouter());
 
   return router;
 }

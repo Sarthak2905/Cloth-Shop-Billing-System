@@ -11,12 +11,15 @@ import CorrectBillPanel from '../components/CorrectBillPanel'
 import FormField from '../components/FormField'
 import PaymentRecordPanel from '../components/PaymentRecordPanel'
 import ReceiptPreview from '../components/ReceiptPreview'
-import { inputClass, primaryButton, secondaryButton } from '../components/styles'
+import { dangerButton, inputClass, primaryButton, secondaryButton } from '../components/styles'
 import { formatDateTime } from '../lib/format'
 import { formatINR } from '../lib/money'
-import { paymentBreakdown, paymentInfo, paymentText } from '../lib/payments'
+import { duePaise, paymentBreakdown, paymentInfo, paymentText } from '../lib/payments'
 import { formatQuantity } from '../lib/quantity'
 import { customerKey } from '../lib/customer'
+import { cancelSale } from '../db/correctionRepo'
+import ReceiveDuePanel from '../components/ReceiveDuePanel'
+import { AppError } from '../lib/errors'
 
 const CONFIRMATION_TEXT = {
     simulated: 'simulated only, nothing was physically printed',
@@ -48,6 +51,8 @@ export default function SaleDetailPage() {
     const [message, setMessage] = useState(null)
     const [showCorrect, setShowCorrect] = useState(false)
     const [showPay, setShowPay] = useState(false)
+    const [showCancel, setShowCancel] = useState(false)
+    const [cancelError, setCancelError] = useState('')
 
     const paperWidth = widthChoice ?? settings?.receiptPaperWidth ?? '58'
     const language = languagePick ?? settings?.receiptLanguage ?? 'en'
@@ -103,6 +108,18 @@ export default function SaleDetailPage() {
         })
     }
 
+    // The owner PIN was accepted: cancel the bill and put its items back into the stock.
+    async function handleCancelAuthorized({ reason }) {
+        setCancelError('')
+        try {
+            await cancelSale({ saleId: id, reason })
+            setShowCancel(false)
+        } catch (err) {
+            if (!(err instanceof AppError)) console.error(err)
+            setCancelError(err instanceof AppError ? err.message : 'Could not cancel the bill. Nothing was changed.')
+        }
+    }
+
     if (data === undefined) return <p className="text-slate-500">Loading...</p>
     if (data === null) {
         return (
@@ -151,6 +168,13 @@ export default function SaleDetailPage() {
                     <p>
                         {formatDateTime(sale.cancelledAt)} · Reason: {sale.cancelReason}
                     </p>
+                    {!sale.replacedBySaleId && (
+                        <p>
+                            The items were put back into the stock.
+                            {info.receivedPaise > 0 &&
+                                ` Give back ${formatINR(Math.max(0, info.receivedPaise - info.changePaise))} to the customer if it was already paid.`}
+                        </p>
+                    )}
                     {sale.replacedBySaleId && (
                         <p>
                             Replaced by{' '}
@@ -217,13 +241,20 @@ export default function SaleDetailPage() {
                             ))}
                         <p>Received: {formatINR(info.receivedPaise)}</p>
                         {hasCash && <p>Change: {formatINR(info.changePaise)}</p>}
-                        {info.shortPaise > 0 && (
-                            <p className="font-semibold text-amber-700">Short: {formatINR(info.shortPaise)} (accepted)</p>
-                        )}
+                            {info.shortPaise > 0 && info.keepDue && (
+                                <p className="font-semibold text-amber-700">
+                                    Udhari: {formatINR(duePaise(sale))} still to receive
+                                </p>
+                            )}
+                            {info.shortPaise > 0 && !info.keepDue && (
+                                <p className="font-semibold text-amber-700">Short: {formatINR(info.shortPaise)} (accepted)</p>
+                            )}
                         {lines.length === 1 && lines[0].reference && <p>Reference: {lines[0].reference}</p>}
                     </div>
                 )}
             </div>
+
+            {sale.status === 'completed' && duePaise(sale) > 0 && <ReceiveDuePanel sale={sale} />}
 
             {sale.status === 'completed' &&
                 (showPay ? (
@@ -240,6 +271,26 @@ export default function SaleDetailPage() {
                 ) : (
                     <button type="button" className={secondaryButton} onClick={() => setShowCorrect(true)}>
                         Correct this bill
+                    </button>
+                ))}
+            
+            {sale.status === 'completed' &&
+                (showCancel ? (
+                    <div className="space-y-2">
+                        <CorrectBillPanel
+                            mode="cancel"
+                            invoiceNumber={sale.invoiceNumber}
+                            onAuthorized={handleCancelAuthorized}
+                        />
+                        {cancelError && (
+                            <p role="alert" className="rounded-lg bg-red-100 p-3 text-sm text-red-800">
+                                {cancelError}
+                            </p>
+                        )}
+                    </div>
+                ) : (
+                    <button type="button" className={dangerButton} onClick={() => setShowCancel(true)}>
+                        Cancel this bill
                     </button>
                 ))}
 

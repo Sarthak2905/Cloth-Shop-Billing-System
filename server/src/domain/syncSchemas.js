@@ -85,6 +85,7 @@ export const salePaymentDataSchema = z
   .object({
     saleId: z.string().uuid(),
     payments: z.array(paymentLineSchema).max(6),
+    keepDue: z.boolean().optional(),
     recordedAt: z
       .string()
       .refine(isDate, "Not a valid date and time")
