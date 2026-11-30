@@ -10,6 +10,7 @@ import "./Expense.js";
 import "./Supplier.js";
 import "./Purchase.js";
 import "./SupplierPayment.js";
+import "./OldDue.js";
 import { Sale } from "./Sale.js";
 
 // Builds every unique index up front, so duplicates are refused from the first request.

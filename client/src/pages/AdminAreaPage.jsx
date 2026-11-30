@@ -4,12 +4,14 @@ import OwnerDashboardPage from './OwnerDashboardPage'
 import OwnerExpensesPage from './OwnerExpensesPage'
 import OwnerPurchasesPage from './OwnerPurchasesPage'
 import OwnerSuppliersPage from './OwnerSuppliersPage'
+import OwnerOldUdhariPage from './OwnerOldUdhariPage'
 
 const TABS = [
     ['dashboard', 'Dashboard'],
     ['expenses', 'Expenses'],
     ['purchases', 'Purchases'],
     ['suppliers', 'Suppliers'],
+    ['oldudhari', 'Old udhari'],
 ]
 
 function AdminLogin() {
@@ -122,6 +124,7 @@ export default function AdminAreaPage() {
             {tab === 'expenses' && <OwnerExpensesPage />}
             {tab === 'purchases' && <OwnerPurchasesPage />}
             {tab === 'suppliers' && <OwnerSuppliersPage />}
+            {tab === 'oldudhari' && <OwnerOldUdhariPage />}
         </div>
     )
 }

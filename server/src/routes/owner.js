@@ -5,6 +5,7 @@ import { buildDashboard } from "../services/ownerDashboard.js";
 import { ownerExpensesRouter } from "./ownerExpenses.js";
 import { ownerPurchasesRouter } from "./ownerPurchases.js";
 import { ownerSuppliersRouter } from "./ownerSuppliers.js";
+import { ownerOldDuesRouter } from "./ownerOldDues.js";
 
 // Everything in the owner area is for the admin only. A cashier gets a 403.
 export function ownerRouter(config) {
@@ -20,8 +21,9 @@ export function ownerRouter(config) {
   );
 
   router.use("/expenses", ownerExpensesRouter());
-    router.use("/suppliers", ownerSuppliersRouter());
-    router.use("/purchases", ownerPurchasesRouter());
+  router.use("/suppliers", ownerSuppliersRouter());
+  router.use("/purchases", ownerPurchasesRouter());
+  router.use("/old-udhari", ownerOldDuesRouter());
 
   return router;
 }

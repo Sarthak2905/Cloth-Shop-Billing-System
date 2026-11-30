@@ -1,3 +1,4 @@
+import { oldDueTotals } from "./oldDues.js";
 import { Product } from "../models/Product.js";
 import { Sale } from "../models/Sale.js";
 import { Variant } from "../models/Variant.js";
@@ -164,7 +165,12 @@ async function customerDues() {
     { $match: { due: { $gt: 0 } } },
     { $group: { _id: null, count: { $sum: 1 }, totalPaise: { $sum: "$due" } } },
   ]);
-  return { count: row?.count ?? 0, totalPaise: row?.totalPaise ?? 0 };
+  // old udhari (from before the software) is money owed by customers too
+  const old = await oldDueTotals();
+  return {
+    count: (row?.count ?? 0) + old.count,
+    totalPaise: (row?.totalPaise ?? 0) + old.totalPaise,
+  };
 }
 
 async function stockSummary() {
