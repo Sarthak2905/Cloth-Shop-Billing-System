@@ -153,6 +153,10 @@ const saleSchema = new Schema(
 );
 saleSchema.index({ soldAt: -1 });
 saleSchema.index({ cashierId: 1, soldAt: -1 });
+// The owner dashboard and the reports ask for completed bills by date, and for unpaid bills.
+saleSchema.index({ status: 1, soldAt: -1 });
+saleSchema.index({ status: 1, paymentStatus: 1 });
+saleSchema.index({ status: 1, keepDue: 1 });
 
 export const Sale = mongoose.models.Sale ?? mongoose.model("Sale", saleSchema);
 

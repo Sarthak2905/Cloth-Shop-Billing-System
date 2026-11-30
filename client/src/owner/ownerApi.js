@@ -130,3 +130,37 @@ export const ownerGet = (path, options) =>
   ownerRequest('GET', path, undefined, options)
 
 export const fetchOwnerDashboard = () => ownerGet('/dashboard')
+
+// Downloads a file from the owner area (the full backup). Returns { blob, filename }.
+export async function ownerDownload(
+  path,
+  { fetchImpl = (...a) => fetch(...a) } = {},
+) {
+  if (!state.token) throw new AuthError('Please sign in as admin')
+  let response
+  try {
+    response = await fetchImpl(`${DEFAULT_API_URL}/owner${path}`, {
+      headers: { Authorization: `Bearer ${state.token}` },
+    })
+  } catch {
+    throw new NetworkError(
+      'Could not reach the server. Check the internet and try again.',
+    )
+  }
+  if (response.status === 401 || response.status === 403) {
+    adminLogout()
+    throw new AuthError('Admin login ended. Please sign in again.')
+  }
+  if (!response.ok) {
+    throw new ApiError(
+      response.status,
+      'HTTP_ERROR',
+      `The server returned an error (${response.status})`,
+    )
+  }
+  touch()
+  const disposition = response.headers.get('content-disposition') ?? ''
+  const filename =
+    /filename="([^"]+)"/.exec(disposition)?.[1] ?? 'pos-backup.json'
+  return { blob: await response.blob(), filename }
+}

@@ -174,29 +174,18 @@ async function customerDues() {
 }
 
 async function stockSummary() {
+  // Added up per product first, so the product (category) is looked up once per product
+  // and not once per size. This keeps the dashboard fast when there are thousands of sizes.
+  const qty = { $max: ["$currentStock", 0] };
   const byCategory = await Variant.aggregate([
     { $match: { status: "active" } },
     {
-      $lookup: {
-        from: Product.collection.name,
-        localField: "productId",
-        foreignField: "_id",
-        as: "p",
-      },
-    },
-    {
-      $set: {
-        category: { $ifNull: [{ $arrayElemAt: ["$p.category", 0] }, "Other"] },
-        qty: { $max: ["$currentStock", 0] },
-      },
-    },
-    {
       $group: {
-        _id: "$category",
+        _id: "$productId",
         variants: { $sum: 1 },
-        pieces: { $sum: "$qty" },
-        costValuePaise: { $sum: { $multiply: ["$qty", "$costPaise"] } },
-        sellValuePaise: { $sum: { $multiply: ["$qty", "$sellingPricePaise"] } },
+        pieces: { $sum: qty },
+        costValuePaise: { $sum: { $multiply: [qty, "$costPaise"] } },
+        sellValuePaise: { $sum: { $multiply: [qty, "$sellingPricePaise"] } },
         lowStock: {
           $sum: {
             $cond: [
@@ -213,25 +202,51 @@ async function stockSummary() {
         },
       },
     },
-    { $sort: { costValuePaise: -1 } },
-  ]);
-
-  const noCost = await Variant.aggregate([
-    { $match: { status: "active", costPaise: 0, currentStock: { $gt: 0 } } },
     {
       $lookup: {
         from: Product.collection.name,
-        localField: "productId",
+        localField: "_id",
         foreignField: "_id",
+        pipeline: [{ $project: { category: 1 } }],
         as: "p",
       },
     },
+    {
+      $set: {
+        category: { $ifNull: [{ $arrayElemAt: ["$p.category", 0] }, "Other"] },
+      },
+    },
+    {
+      $group: {
+        _id: "$category",
+        variants: { $sum: "$variants" },
+        pieces: { $sum: "$pieces" },
+        costValuePaise: { $sum: "$costValuePaise" },
+        sellValuePaise: { $sum: "$sellValuePaise" },
+        lowStock: { $sum: "$lowStock" },
+      },
+    },
+    { $sort: { costValuePaise: -1 } },
+  ]);
+
+  // Only the first 20 items need their product name, so only those are looked up.
+  const noCost = await Variant.aggregate([
+    { $match: { status: "active", costPaise: 0, currentStock: { $gt: 0 } } },
     { $sort: { currentStock: -1 } },
     {
       $facet: {
         count: [{ $count: "n" }],
         items: [
           { $limit: 20 },
+          {
+            $lookup: {
+              from: Product.collection.name,
+              localField: "productId",
+              foreignField: "_id",
+              pipeline: [{ $project: { name: 1 } }],
+              as: "p",
+            },
+          },
           {
             $project: {
               _id: 0,

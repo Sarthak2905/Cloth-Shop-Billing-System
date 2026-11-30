@@ -8,7 +8,7 @@ import SyncBadge from './SyncBadge'
 import ThemeToggle from './ThemeToggle'
 
 const linkClass = ({ isActive }) =>
-    `shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium ${isActive ? 'bg-blue-600 text-white' : 'text-slate-700 hover:bg-slate-200'
+    `shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${isActive ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
     }`
 
 const LINKS = [
@@ -30,12 +30,22 @@ function LayoutBody() {
     const auth = useAuth()
     // The billing screen uses the whole window and never scrolls the page on a laptop.
     const wide = pathname.startsWith('/billing')
+    // The Admin area has a menu on the left, so it gets a wider page.
+    const roomy = pathname.startsWith('/owner')
 
     return (
         <div className="flex h-dvh flex-col bg-slate-100 print:block print:h-auto print:bg-white">
-            <header className="shrink-0 border-b border-slate-200 bg-white print:hidden">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
-                    <h1 className="shrink-0 text-base font-bold">Clothing POS</h1>
+            <header className="shrink-0 border-b border-slate-200 bg-white/90 shadow-sm backdrop-blur print:hidden">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 lg:px-6">
+                    <h1 className="flex shrink-0 items-center gap-2 text-base font-bold tracking-tight">
+                        <span
+                            aria-hidden="true"
+                            className="grid h-8 w-8 place-items-center rounded-xl bg-blue-600 text-sm font-extrabold text-white shadow-sm"
+                        >
+                            C
+                        </span>
+                        Clothing POS
+                    </h1>
                     <nav className="order-last flex w-full gap-1 overflow-x-auto md:order-0 md:w-auto md:min-w-0 md:flex-1">
                         {LINKS.map(([to, label]) => (
                             <NavLink key={to} to={to} className={linkClass}>
@@ -47,7 +57,7 @@ function LayoutBody() {
                         <NavLink
                             to="/owner"
                             className={({ isActive }) =>
-                                `rounded-lg border px-3 py-1.5 text-sm font-medium ${isActive
+                                `rounded-full border px-3.5 py-1.5 text-sm font-medium ${isActive
                                     ? 'border-blue-600 bg-blue-600 text-white'
                                     : 'border-slate-300 text-slate-700 hover:bg-slate-100'
                                 }`
@@ -80,7 +90,7 @@ function LayoutBody() {
                 {wide ? (
                     <Outlet />
                 ) : (
-                    <div className="mx-auto max-w-5xl p-4 print:max-w-none print:p-0">
+                    <div className={`mx-auto ${roomy ? 'max-w-7xl' : 'max-w-5xl'} p-4 print:max-w-none print:p-0`}>
                         <Outlet />
                     </div>
                 )}

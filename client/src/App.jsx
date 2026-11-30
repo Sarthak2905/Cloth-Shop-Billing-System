@@ -1,3 +1,4 @@
+import { Suspense, lazy } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
 import BillingPage from './pages/BillingPage'
@@ -15,10 +16,10 @@ import ScannerTestPage from './pages/ScannerTestPage'
 import ImportPage from './pages/ImportPage'
 import CustomersPage from './pages/CustomersPage'
 import CustomerDetailPage from './pages/CustomerDetailPage'
-import AdminAreaPage from './pages/AdminAreaPage'
 import UdhariPage from './pages/UdhariPage'
 
-
+// The Admin area is only downloaded when the owner opens it.
+const AdminAreaPage = lazy(() => import('./pages/AdminAreaPage'))
 export default function App() {
   return (
     <Routes>
@@ -30,7 +31,14 @@ export default function App() {
         <Route path="/customers" element={<CustomersPage />} />
         <Route path="/customers/:key" element={<CustomerDetailPage />} />
         <Route path="/udhari" element={<UdhariPage />} />
-        <Route path="/owner" element={<AdminAreaPage />} />
+        <Route
+          path="/owner"
+          element={
+            <Suspense fallback={<p className="p-4 text-slate-500">Loading…</p>}>
+              <AdminAreaPage />
+            </Suspense>
+          }
+        />
         <Route path="/products" element={<ProductsPage />} />
         <Route path="/stock/new" element={<AddStockPage />} />
         <Route path="/products/new" element={<AddStockPage />} />

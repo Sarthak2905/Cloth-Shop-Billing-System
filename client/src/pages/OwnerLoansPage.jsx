@@ -1,0 +1,158 @@
+import { useCallback, useEffect, useState } from 'react'
+import FormField from '../components/FormField'
+import { dangerButton, inputClass, primaryButton, secondaryButton } from '../components/styles'
+import { cancelLoanPayment, createLoan, listLoans, payLoan, updateLoan } from '../owner/accountsApi'
+import { METHODS, dateKey, methodLabel, rupeesToPaise } from '../owner/expenseUtils'
+import { rupees } from '../owner/format'
+
+const emptyLoan = { name: '', lender: '', outstanding: '', emi: '', emiDay: '5' }
+
+// Days until the next EMI day (0 = today)
+export function daysToEmi(emiDay, now = new Date()) {
+    const next = new Date(now.getFullYear(), now.getMonth(), emiDay)
+    if (next < new Date(now.getFullYear(), now.getMonth(), now.getDate())) next.setMonth(next.getMonth() + 1)
+    return Math.round((next - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000)
+}
+
+export default function OwnerLoansPage() {
+    const [loans, setLoans] = useState(null)
+    const [error, setError] = useState('')
+    const [form, setForm] = useState(emptyLoan)
+    const [formError, setFormError] = useState('')
+    const [payFor, setPayFor] = useState(null)
+    const [pay, setPay] = useState({ date: dateKey(), principal: '', interest: '', method: 'bank' })
+    const [payError, setPayError] = useState('')
+    const [cancelId, setCancelId] = useState(null)
+    const [reason, setReason] = useState('')
+
+    const load = useCallback(async () => {
+        try {
+            setLoans((await listLoans()).items)
+        } catch (err) {
+            setError(err.message || 'Could not load the loans')
+        }
+    }, [])
+    useEffect(() => {
+        load()
+    }, [load])
+
+    async function add(event) {
+        event.preventDefault()
+        const outstanding = rupeesToPaise(form.outstanding, { allowZero: true })
+        const emi = form.emi.trim() ? rupeesToPaise(form.emi, { allowZero: true }) : 0
+        const day = Number(form.emiDay)
+        if (outstanding === null || emi === null || !(day >= 1 && day <= 28)) {
+            return setFormError('Enter the amounts as numbers and an EMI day from 1 to 28')
+        }
+        setFormError('')
+        try {
+            await createLoan({ name: form.name.trim(), lender: form.lender.trim(), outstandingPaise: outstanding, emiPaise: emi, emiDay: day })
+            setForm(emptyLoan)
+            await load()
+        } catch (err) {
+            setFormError(err.message || 'Could not save the loan')
+        }
+    }
+
+    async function submitPay(event) {
+        event.preventDefault()
+        const principal = rupeesToPaise(pay.principal || '0', { allowZero: true })
+        const interest = rupeesToPaise(pay.interest || '0', { allowZero: true })
+        if (principal === null || interest === null || principal + interest === 0) return setPayError('Enter the amount paid')
+        setPayError('')
+        try {
+            await payLoan(payFor, { date: pay.date, principalPaise: principal, interestPaise: interest, method: pay.method })
+            setPay({ date: dateKey(), principal: '', interest: '', method: 'bank' })
+            setPayFor(null)
+            await load()
+        } catch (err) {
+            setPayError(err.message || 'Could not save the payment')
+        }
+    }
+
+    async function confirmCancel(id) {
+        try {
+            await cancelLoanPayment(id, reason.trim())
+            setCancelId(null)
+            setReason('')
+            await load()
+        } catch (err) {
+            setError(err.message || 'Could not cancel')
+        }
+    }
+
+    const setF = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
+    const owed = (loans ?? []).filter((l) => l.status === 'active').reduce((s, l) => s + l.outstandingPaise, 0)
+
+    return (
+        <div className="space-y-4" data-testid="owner-loans">
+            <form onSubmit={add} className="space-y-3 rounded-xl bg-white p-4 shadow-sm">
+                <h3 className="text-base font-semibold">Add a loan</h3>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                    <FormField label="Name" htmlFor="loan-name"><input id="loan-name" className={inputClass} value={form.name} onChange={setF('name')} placeholder="e.g. Shop loan" /></FormField>
+                    <FormField label="Bank / lender" htmlFor="loan-lender"><input id="loan-lender" className={inputClass} value={form.lender} onChange={setF('lender')} /></FormField>
+                    <FormField label="Still owed today (₹)" htmlFor="loan-out"><input id="loan-out" inputMode="decimal" className={inputClass} value={form.outstanding} onChange={setF('outstanding')} /></FormField>
+                    <FormField label="EMI (₹)" htmlFor="loan-emi"><input id="loan-emi" inputMode="decimal" className={inputClass} value={form.emi} onChange={setF('emi')} /></FormField>
+                    <FormField label="EMI day of month" htmlFor="loan-day"><input id="loan-day" inputMode="numeric" className={inputClass} value={form.emiDay} onChange={setF('emiDay')} /></FormField>
+                </div>
+                {formError && <p role="alert" className="rounded-lg bg-red-50 p-2 text-sm text-red-700">{formError}</p>}
+                <button type="submit" className={primaryButton} disabled={!form.name.trim()}>Add loan</button>
+            </form>
+
+            <section className="space-y-2 rounded-xl bg-white p-4 shadow-sm">
+                <h3 className="text-base font-semibold">Loans</h3>
+                {error && <p role="alert" className="rounded-lg bg-red-50 p-2 text-sm text-red-700">{error}</p>}
+                {loans && <p className="text-sm text-slate-600">Total still owed: <strong data-testid="loans-total">{rupees(owed)}</strong></p>}
+                {loans && loans.length === 0 && <p className="text-sm text-slate-500">No loans added.</p>}
+                <ul className="space-y-2">
+                    {(loans ?? []).map((l) => {
+                        const days = l.status === 'active' && l.emiPaise > 0 ? daysToEmi(l.emiDay) : null
+                        return (
+                            <li key={l.id} className="rounded-lg border border-slate-200 p-3">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div>
+                                        <p className="font-medium">{l.name}{l.lender ? ` · ${l.lender}` : ''}{l.status === 'closed' ? ' (closed)' : ''}</p>
+                                        <p className="text-xs text-slate-500">
+                                            EMI {rupees(l.emiPaise)} on day {l.emiDay}
+                                            {days !== null && <span className={days <= 3 ? ' font-semibold text-red-600' : ''}> · next in {days === 0 ? 'today' : `${days} day${days === 1 ? '' : 's'}`}</span>}
+                                        </p>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <span className="font-semibold">Owed {rupees(l.outstandingPaise)}</span>
+                                        {l.status === 'active' && <button type="button" className={primaryButton} onClick={() => { setPayFor(payFor === l.id ? null : l.id); setPayError('') }}>Pay EMI</button>}
+                                        <button type="button" className={secondaryButton} onClick={async () => { await updateLoan(l.id, { status: l.status === 'active' ? 'closed' : 'active' }); load() }}>{l.status === 'active' ? 'Close' : 'Reopen'}</button>
+                                    </div>
+                                </div>
+                                {payFor === l.id && (
+                                    <form onSubmit={submitPay} className="mt-2 grid gap-2 sm:grid-cols-5">
+                                        <input aria-label="EMI date" type="date" className={inputClass} value={pay.date} onChange={(e) => setPay({ ...pay, date: e.target.value })} />
+                                        <input aria-label="Principal paid" inputMode="decimal" placeholder="Principal ₹" className={inputClass} value={pay.principal} onChange={(e) => setPay({ ...pay, principal: e.target.value })} />
+                                        <input aria-label="Interest paid" inputMode="decimal" placeholder="Interest ₹" className={inputClass} value={pay.interest} onChange={(e) => setPay({ ...pay, interest: e.target.value })} />
+                                        <select aria-label="Paid by" className={inputClass} value={pay.method} onChange={(e) => setPay({ ...pay, method: e.target.value })}>{METHODS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>
+                                        <button type="submit" className={primaryButton}>Save</button>
+                                        {payError && <p role="alert" className="rounded-lg bg-red-50 p-2 text-sm text-red-700 sm:col-span-5">{payError}</p>}
+                                    </form>
+                                )}
+                                {l.payments.length > 0 && (
+                                    <ul className="mt-2 text-sm">
+                                        {l.payments.map((p) => (
+                                            <li key={p.id} className={`flex flex-wrap items-center justify-between gap-2 py-0.5 ${p.status === 'cancelled' ? 'text-slate-400 line-through' : ''}`}>
+                                                <span>{p.date} · principal {rupees(p.principalPaise)} + interest {rupees(p.interestPaise)} · {methodLabel(p.method)}</span>
+                                                {p.status === 'active' && (cancelId === p.id ? (
+                                                    <span className="flex gap-2">
+                                                        <input aria-label="Reason for cancelling" className={inputClass} placeholder="Reason" value={reason} onChange={(e) => setReason(e.target.value)} />
+                                                        <button type="button" className={dangerButton} disabled={reason.trim().length < 3} onClick={() => confirmCancel(p.id)}>Confirm</button>
+                                                    </span>
+                                                ) : <button type="button" className={dangerButton} onClick={() => { setCancelId(p.id); setReason('') }}>Cancel</button>)}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </li>
+                        )
+                    })}
+                </ul>
+            </section>
+        </div>
+    )
+}

@@ -26,6 +26,7 @@ html {
 }
 body {
   color: var(--color-slate-900);
+  background: var(--page-bg);
 }
 
 /* Dark mode: the grey scale and the notice colours are swapped, so every page changes. */
@@ -70,4 +71,129 @@ html.dark {
 }
 html.dark .bg-white {
   background-color: #162033;
+}
+
+/* ------------------------------------------------------------------
+   Look and feel for the whole app. Every input, button, table and card
+   gets the same modern style from here, so pages need no change.
+   Classes written on a page (for example "rounded-full") still win.
+   ------------------------------------------------------------------ */
+:root {
+  --field-bg: #ffffff;
+  --page-bg: #f1f5f9;
+  --ring: rgb(16 185 129 / 0.35);
+}
+html.dark {
+  --field-bg: #0f1a2c;
+  --page-bg: #0b1220;
+  --ring: rgb(52 211 153 / 0.4);
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    font-family: Inter, ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]),
+  select,
+  textarea {
+    background-color: var(--field-bg);
+    border-radius: 0.625rem;
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+    transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
+  }
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]):hover,
+  select:hover,
+  textarea:hover {
+    border-color: var(--color-slate-400);
+  }
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]):focus,
+  select:focus,
+  textarea:focus {
+    outline: none;
+    border-color: var(--color-blue-500);
+    box-shadow: 0 0 0 3px var(--ring);
+  }
+  input:disabled,
+  select:disabled,
+  textarea:disabled {
+    background-color: var(--color-slate-100);
+    cursor: not-allowed;
+    opacity: 0.8;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-slate-400);
+  }
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="range"] {
+    accent-color: var(--color-blue-600);
+    cursor: pointer;
+  }
+
+  button,
+  [role="button"],
+  summary {
+    cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s, transform 0.1s;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  button:not(:disabled):active {
+    transform: translateY(1px) scale(0.985);
+  }
+  button:focus-visible,
+  a:focus-visible,
+  summary:focus-visible {
+    outline: 2px solid var(--color-blue-500);
+    outline-offset: 2px;
+  }
+
+  /* The main (filled) buttons get a soft shadow so they look raised. */
+  button.bg-blue-600:not(:disabled) {
+    box-shadow: 0 1px 2px rgb(4 120 87 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.12);
+  }
+  button.bg-blue-600:not(:disabled):hover {
+    box-shadow: 0 4px 10px rgb(4 120 87 / 0.28), inset 0 1px 0 rgb(255 255 255 / 0.12);
+  }
+
+  ::selection {
+    background: var(--color-blue-200);
+    color: #022c22;
+  }
+
+  /* slim scrollbars */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-slate-300) transparent;
+  }
+}
+
+@layer components {
+  table th {
+    font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+  tbody tr {
+    transition: background-color 0.12s;
+  }
+  tbody tr:hover {
+    background-color: var(--color-slate-50);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+@media print {
+  body {
+    background: #fff;
+  }
 }

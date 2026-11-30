@@ -2,7 +2,9 @@ import { Router } from "express";
 import { requireAuth, requireRole } from "../auth/middleware.js";
 import { asyncHandler } from "../http/asyncHandler.js";
 import { buildDashboard } from "../services/ownerDashboard.js";
+import { ownerBackupRouter } from "./ownerBackup.js";
 import { ownerExpensesRouter } from "./ownerExpenses.js";
+import { ownerAccountsRouter } from "./ownerAccounts.js";
 import { ownerPurchasesRouter } from "./ownerPurchases.js";
 import { ownerSuppliersRouter } from "./ownerSuppliers.js";
 import { ownerOldDuesRouter } from "./ownerOldDues.js";
@@ -24,6 +26,8 @@ export function ownerRouter(config) {
   router.use("/suppliers", ownerSuppliersRouter());
   router.use("/purchases", ownerPurchasesRouter());
   router.use("/old-udhari", ownerOldDuesRouter());
+  router.use("/backup", ownerBackupRouter());
+  router.use("/", ownerAccountsRouter());
 
   return router;
 }
