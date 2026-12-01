@@ -2,6 +2,7 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthGate'
 import SyncProvider from '../sync/SyncProvider'
 import BackupReminder from './BackupReminder'
+import ErrorBoundary from './ErrorBoundary'
 import OnlinePill from './OnlinePill'
 import StatusBar from './StatusBar'
 import SyncBadge from './SyncBadge'
@@ -46,7 +47,7 @@ function LayoutBody() {
                         </span>
                         Clothing POS
                     </h1>
-                    <nav className="order-last flex w-full gap-1 overflow-x-auto md:order-0 md:w-auto md:min-w-0 md:flex-1">
+                    <nav className="order-last flex w-full gap-1 overflow-x-auto md:order-none md:w-auto md:min-w-0 md:flex-1">
                         {LINKS.map(([to, label]) => (
                             <NavLink key={to} to={to} className={linkClass}>
                                 {label}
@@ -87,13 +88,15 @@ function LayoutBody() {
                 className={`min-h-0 flex-1 print:overflow-visible print:p-0 ${wide ? 'overflow-y-auto p-2 lg:overflow-hidden lg:p-3' : 'overflow-y-auto'
                     }`}
             >
-                {wide ? (
-                    <Outlet />
-                ) : (
-                    <div className={`mx-auto ${roomy ? 'max-w-7xl' : 'max-w-5xl'} p-4 print:max-w-none print:p-0`}>
+                <ErrorBoundary key={pathname}>
+                    {wide ? (
                         <Outlet />
-                    </div>
-                )}
+                    ) : (
+                        <div className={`mx-auto ${roomy ? 'max-w-7xl' : 'max-w-5xl'} p-4 print:max-w-none print:p-0`}>
+                            <Outlet />
+                        </div>
+                    )}
+                </ErrorBoundary>
             </main>
         </div>
     )

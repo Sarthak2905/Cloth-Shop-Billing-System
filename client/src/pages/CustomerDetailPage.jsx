@@ -4,9 +4,9 @@ import { getCustomerHistory } from '../db/customerRepo'
 import { formatDateTime } from '../lib/format'
 import { formatINR } from '../lib/money'
 import { formatQuantity } from '../lib/quantity'
+import { duePaise } from '../lib/payments'
 import Avatar from '../components/Avatar'
 import StatTile from '../components/StatTile'
-import { duePaise } from '../lib/payments'
 
 export default function CustomerDetailPage() {
     const { key } = useParams()
@@ -40,7 +40,6 @@ export default function CustomerDetailPage() {
                     <h2 className="truncate text-2xl font-bold text-slate-900">{customer.name || 'No name'}</h2>
                     <p className="text-slate-600">{customer.phone || 'No number'}</p>
                 </div>
-               
             </div>
 
             <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -51,7 +50,7 @@ export default function CustomerDetailPage() {
                     value={formatINR(customer.pendingPaise)}
                     tone={customer.pendingPaise > 0 ? 'warn' : 'default'}
                 />
-                <StatTile label="Last visit" value={formatDateTime(customer.lastAt)} />
+                <StatTile label="Last visit" value={customer.lastAt ? formatDateTime(customer.lastAt) : '—'} />
             </dl>
 
             <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
@@ -88,7 +87,7 @@ export default function CustomerDetailPage() {
                         const cancelled = sale.status === 'cancelled'
                         const pending = !cancelled && sale.paymentStatus === 'pending'
                         const udhari = !cancelled && sale.keepDue === true && duePaise(sale) > 0
-                        cancelled ? 'bg-red-400' : pending || udhari ? 'bg-amber-400' : 'bg-emerald-500'
+                        const bar = cancelled ? 'bg-red-400' : pending || udhari ? 'bg-amber-400' : 'bg-emerald-500'
                         return (
                             <li key={sale.id}>
                                 <Link

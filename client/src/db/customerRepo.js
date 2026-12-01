@@ -44,8 +44,8 @@ export async function getCustomerHistory(key) {
   return {
     customer: groupCustomers(sales)[0] ?? {
       key,
-      name: '',
-      phone: '',
+      name: sales.find((s) => s.customerName)?.customerName ?? '',
+      phone: sales.find((s) => s.customerPhone)?.customerPhone ?? '',
       visits: 0,
       totalPaise: 0,
       pendingPaise: 0,
