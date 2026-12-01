@@ -103,3 +103,13 @@ test('logging out forgets the dashboard numbers', async () => {
     await act(async () => ownerApi.adminLogout())
     expect(screen.getByTestId('admin-login')).toBeInTheDocument()
 })
+
+test('the login remembers the user name (not the password) and lets the browser fill the password', async () => {
+    localStorage.setItem('pos.adminUsername', 'owner')
+    await act(async () => ownerApi.adminLogout()) // signed out: the login form is shown
+    render(<AdminAreaPage />)
+    expect(screen.getByLabelText('Admin username')).toHaveValue('owner')
+    expect(screen.getByLabelText('Admin username')).toHaveAttribute('autocomplete', 'username')
+    expect(screen.getByLabelText('Admin password')).toHaveAttribute('autocomplete', 'current-password')
+    expect(screen.getByLabelText('Admin password')).toHaveValue('')
+})

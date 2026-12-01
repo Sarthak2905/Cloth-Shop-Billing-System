@@ -1,4 +1,5 @@
-import { Suspense, lazy, useEffect, useState, useSyncExternalStore } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { startTranslating, missing } from '../owner/translate'
 import { PageSkeleton } from '../components/Skeleton'
 import { loadDashboard } from '../owner/dashboardCache'
 import { adminLogin, adminLogout, getAdminState, subscribe, touch } from '../owner/ownerApi'
@@ -37,8 +38,26 @@ export const STALE_MS = 60 * 1000
 const field =
     'mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-blue-500'
 
+// Only the user NAME is remembered by the app (it is not a secret). The password is never
+// stored by the app: the browser's own password manager may offer to fill it.
+const USER_KEY = 'pos.adminUsername'
+const savedUsername = () => {
+    try {
+        return localStorage.getItem(USER_KEY) ?? ''
+    } catch {
+        return ''
+    }
+}
+const saveUsername = (name) => {
+    try {
+        localStorage.setItem(USER_KEY, name)
+    } catch {
+        // private window or blocked storage: the form simply starts empty next time
+    }
+}
+
 function AdminLogin() {
-    const [username, setUsername] = useState('')
+    const [username, setUsername] = useState(savedUsername)
     const [password, setPassword] = useState('')
     const [error, setError] = useState('')
     const [busy, setBusy] = useState(false)
@@ -54,7 +73,9 @@ function AdminLogin() {
         setError('')
         try {
             await adminLogin(username.trim(), password)
-            setPassword('')
+            saveUsername(username.trim())
+            // The password box is NOT cleared here: the browser reads it as the login page
+            // closes, and only then offers "Save password". The form is removed right after.
         } catch (err) {
             setError(err.message || 'Could not sign in')
         } finally {
@@ -65,6 +86,8 @@ function AdminLogin() {
     return (
         <form
             onSubmit={submit}
+            method="post"
+            action="#"
             className="mx-auto mt-6 max-w-sm space-y-4 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200"
             data-testid="admin-login"
         >
@@ -78,9 +101,10 @@ function AdminLogin() {
                 </label>
                 <input
                     id="admin-user"
+                    name="username"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    autoComplete="off"
+                    autoComplete="username"
                     className={field}
                 />
             </div>
@@ -91,9 +115,10 @@ function AdminLogin() {
                 <input
                     id="admin-pass"
                     type="password"
+                    name="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    autoComplete="off"
+                    autoComplete="current-password"
                     className={field}
                 />
             </div>
@@ -158,8 +183,37 @@ function Menu({ tab, onSelect }) {
     )
 }
 
+// The chosen language (English or Marathi) is remembered in this browser.
+const LANG_KEY = 'pos.adminLang'
+function savedLang() {
+    try {
+        return localStorage.getItem(LANG_KEY) === 'mr' ? 'mr' : 'en'
+    } catch {
+        return 'en'
+    }
+}
+
 export default function AdminAreaPage() {
     const admin = useSyncExternalStore(subscribe, getAdminState)
+    const [lang, setLang] = useState(savedLang)
+    const rootRef = useRef(null)
+
+    // Marathi: the words on the screen are swapped using owner/marathi.js.
+    useEffect(() => {
+        if (lang !== 'mr') return undefined
+        window.__untranslatedMarathi = () => [...missing]
+        return startTranslating(rootRef.current)
+    }, [lang, !!admin.token])
+
+    function chooseLang(next) {
+        try {
+            localStorage.setItem(LANG_KEY, next)
+        } catch {
+            /* the choice just is not remembered */
+        }
+        setLang(next)
+    }
+
     const [tab, setTab] = useState('dashboard')
     // The pages opened so far stay in memory (hidden), so going back is instant and
     // anything half typed is still there. hiddenAt = when it was left.
@@ -178,7 +232,40 @@ export default function AdminAreaPage() {
         }
     }, [admin.token])
 
-    if (!admin.token) return <AdminLogin />
+    // The language button floating in the corner of the screen.
+    const switcher = (
+        <div
+            className="fixed bottom-4 right-4 z-50 inline-flex overflow-hidden rounded-full bg-white text-sm font-semibold shadow-lg ring-1 ring-slate-300 print:hidden"
+            role="group"
+            aria-label="Language"
+        >
+            <button
+                type="button"
+                onClick={() => chooseLang('en')}
+                aria-pressed={lang === 'en'}
+                className={`px-4 py-2 ${lang === 'en' ? 'bg-blue-600 text-white' : 'text-slate-700 hover:bg-slate-100'}`}
+            >
+                English
+            </button>
+            <button
+                type="button"
+                onClick={() => chooseLang('mr')}
+                aria-pressed={lang === 'mr'}
+                className={`px-4 py-2 ${lang === 'mr' ? 'bg-blue-600 text-white' : 'text-slate-700 hover:bg-slate-100'}`}
+            >
+                मराठी
+            </button>
+        </div>
+    )
+
+    if (!admin.token) {
+        return (
+            <div key={lang} ref={rootRef} lang={lang}>
+                <AdminLogin />
+                {switcher}
+            </div>
+        )
+    }
 
     function select(id) {
         if (id === tab) return
@@ -196,7 +283,7 @@ export default function AdminAreaPage() {
     }
 
     return (
-        <div onClick={touch} onKeyDown={touch} className="space-y-4">
+        <div key={lang} ref={rootRef} lang={lang} onClick={touch} onKeyDown={touch} className="space-y-4">
             <header className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-4 py-3 shadow-sm ring-1 ring-slate-200">
                 <div>
                     <h1 className="text-base font-bold text-slate-900">Admin area</h1>
@@ -230,6 +317,7 @@ export default function AdminAreaPage() {
                     })}
                 </main>
             </div>
+            {switcher}
         </div>
     )
 }

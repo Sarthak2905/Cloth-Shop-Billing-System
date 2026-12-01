@@ -34,6 +34,7 @@ const schema = new mongoose.Schema(
       maxlength: 20,
       index: true,
     },
+    address: { type: String, default: "", trim: true, maxlength: 200 },
     amountPaise: {
       type: Number,
       required: true,
@@ -82,6 +83,7 @@ export function publicOldDue(d) {
     id: d._id,
     customerName: d.customerName,
     phone: d.phone ?? "",
+    address: d.address ?? "",
     amountPaise: d.amountPaise,
     date: d.date,
     note: d.note ?? "",

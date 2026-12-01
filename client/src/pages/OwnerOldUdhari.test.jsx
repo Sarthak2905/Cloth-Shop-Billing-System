@@ -31,6 +31,7 @@ test('adds an old udhari and sends the amount in paise', async () => {
     await screen.findByText('Ramesh')
     fireEvent.change(screen.getByLabelText('Customer name'), { target: { value: 'Sita' } })
     fireEvent.change(screen.getByLabelText('Mobile number (optional)'), { target: { value: '9000000001' } })
+    fireEvent.change(screen.getByLabelText('Address (optional)'), { target: { value: 'Shivaji Nagar, Baramati' } })
     fireEvent.change(screen.getByLabelText('Amount he owes (₹)'), { target: { value: '1250.50' } })
     fireEvent.click(screen.getByRole('button', { name: 'Add old udhari' }))
     await waitFor(() => expect(api.createOldDue).toHaveBeenCalled())

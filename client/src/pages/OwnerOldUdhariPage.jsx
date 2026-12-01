@@ -12,7 +12,7 @@ import {
     waiveOldDue,
 } from '../owner/oldDueApi'
 
-const emptyForm = () => ({ name: '', phone: '', amount: '', date: dateKey(), note: '' })
+const emptyForm = () => ({ name: '', phone: '', address: '', amount: '', date: dateKey(), note: '' })
 
 // Old udhari: money customers owed BEFORE the shop started using the software.
 // There is no bill and no stock. Money received later is written here.
@@ -52,6 +52,7 @@ export default function OwnerOldUdhariPage() {
             await createOldDue({
                 customerName: form.name.trim(),
                 phone: form.phone.trim(),
+                address: form.address.trim(),
                 amountPaise,
                 date: form.date,
                 note: form.note.trim(),
@@ -127,6 +128,9 @@ export default function OwnerOldUdhariPage() {
                     <FormField label="Mobile number (optional)" htmlFor="od-phone">
                         <input id="od-phone" inputMode="tel" className={inputClass} value={form.phone} onChange={setF('phone')} />
                     </FormField>
+                    <FormField label="Address (optional)" htmlFor="od-address">
+                        <input id="od-address" className={inputClass} maxLength={200} value={form.address} onChange={setF('address')} />
+                    </FormField>
                     <FormField label="Amount he owes (₹)" htmlFor="od-amount">
                         <input id="od-amount" inputMode="decimal" className={inputClass} value={form.amount} onChange={setF('amount')} />
                     </FormField>
@@ -159,7 +163,7 @@ export default function OwnerOldUdhariPage() {
                 <input
                     aria-label="Search old udhari"
                     className={inputClass}
-                    placeholder="Search by name or mobile number"
+                    placeholder="Search by name, mobile number or address"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                 />
@@ -182,7 +186,8 @@ export default function OwnerOldUdhariPage() {
                                 <div>
                                     <p className="font-medium">{entry.customerName}</p>
                                     <p className="text-xs text-slate-500">
-                                        {entry.phone ? `${entry.phone} · ` : ''}since {entry.date} · old amount {rupees(entry.amountPaise)}
+                                        {entry.phone ? `${entry.phone} · ` : ''}
+                                        {entry.address ? `${entry.address} · ` : ''}since {entry.date} · old amount {rupees(entry.amountPaise)}
                                         {entry.note ? ` · ${entry.note}` : ''}
                                     </p>
                                 </div>

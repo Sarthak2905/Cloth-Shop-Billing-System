@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { requireAuth, requireRole } from "../auth/middleware.js";
 import { asyncHandler } from "../http/asyncHandler.js";
-import { buildDashboard } from "../services/ownerDashboard.js";
+import { buildDashboardCached } from "../services/ownerDashboard.js";
 import { ownerBackupRouter } from "./ownerBackup.js";
 import { ownerExpensesRouter } from "./ownerExpenses.js";
 import { ownerAccountsRouter } from "./ownerAccounts.js";
@@ -18,7 +18,12 @@ export function ownerRouter(config) {
   router.get(
     "/dashboard",
     asyncHandler(async (req, res) => {
-      res.json(await buildDashboard());
+            const { data, source, ms } = await buildDashboardCached({
+              fresh: req.query.fresh === "1",
+            });
+            // Shown in the browser (Network tab > Timing), to tell the database time from the network time.
+            res.setHeader("Server-Timing", `db;dur=${ms};desc="${source}"`);
+            res.json(data);
     }),
   );
 

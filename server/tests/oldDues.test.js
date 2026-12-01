@@ -36,6 +36,28 @@ test("only the admin can use old udhari", async () => {
   expect((await request(app).get(BASE)).status).toBe(401);
 });
 
+test("the address is saved, shown and searchable; it is optional", async () => {
+  const admin = await createUser();
+  const made = await post(admin.token, BASE, {
+    ...entry,
+    address: "Shivaji Nagar, Baramati",
+  });
+  expect(made.status).toBe(201);
+  expect(made.body.oldDue.address).toBe("Shivaji Nagar, Baramati");
+  await post(admin.token, BASE, {
+    ...entry,
+    customerName: "Sita",
+    phone: "9000000001",
+  });
+  expect((await get(admin.token, `${BASE}?q=baramati`)).body.count).toBe(1);
+  const all = (await get(admin.token, `${BASE}?status=all`)).body.items;
+  expect(all.find((i) => i.customerName === "Sita").address).toBe("");
+  expect(
+    (await post(admin.token, BASE, { ...entry, address: "x".repeat(201) }))
+      .status,
+  ).toBe(400);
+});
+
 test("add an old udhari, receive part, then the rest", async () => {
   const admin = await createUser();
   const made = await post(admin.token, BASE, entry);

@@ -28,12 +28,24 @@ export function shopDateKey(now = new Date(), offsetMin = 330) {
     .slice(0, 10);
 }
 
-async function expenseTotal(fromKey, toKey) {
-  const [row] = await Expense.aggregate([
-    { $match: { status: "active", date: { $gte: fromKey, $lte: toKey } } },
-    { $group: { _id: null, totalPaise: { $sum: "$amountPaise" } } },
+// Expenses for today, this month and last month in ONE query (a row per day, added up here).
+async function expenseTotals(todayKey, monthKey, lastMonthKey) {
+  const rows = await Expense.aggregate([
+    {
+      $match: {
+        status: "active",
+        date: { $gte: `${lastMonthKey}-01`, $lte: `${monthKey}-31` },
+      },
+    },
+    { $group: { _id: "$date", totalPaise: { $sum: "$amountPaise" } } },
   ]);
-  return row?.totalPaise ?? 0;
+  const sumWhere = (test) =>
+    rows.filter((r) => test(r._id)).reduce((s, r) => s + r.totalPaise, 0);
+  return {
+    today: sumWhere((d) => d === todayKey),
+    month: sumWhere((d) => d.startsWith(monthKey)),
+    lastMonth: sumWhere((d) => d.startsWith(lastMonthKey)),
+  };
 }
 
 // Start of today / yesterday / this month ... as real moments in time.
@@ -146,27 +158,26 @@ async function lastSevenDays(from, to, offsetMin) {
   return days;
 }
 
-// Money customers still owe: bills left as "pending", less anything received or let go.
-// Money customers still owe (udhari): bills with nothing received yet, and bills where
-// part was paid and the rest is kept as due. A short amount that was accepted is not owed.
 async function customerDues() {
-  const [row] = await Sale.aggregate([
-    {
-      $match: {
-        status: "completed",
-        $or: [{ paymentStatus: "pending" }, { keepDue: true }],
+  const [[row], old] = await Promise.all([
+    Sale.aggregate([
+      {
+        $match: {
+          status: "completed",
+          $or: [{ paymentStatus: "pending" }, { keepDue: true }],
+        },
       },
-    },
-    {
-      $project: {
-        due: { $subtract: ["$totalPaise", { $ifNull: ["$receivedPaise", 0] }] },
+      {
+        $project: {
+          due: { $subtract: ["$totalPaise", { $ifNull: ["$receivedPaise", 0] }] },
+        },
       },
-    },
-    { $match: { due: { $gt: 0 } } },
-    { $group: { _id: null, count: { $sum: 1 }, totalPaise: { $sum: "$due" } } },
+      { $match: { due: { $gt: 0 } } },
+      { $group: { _id: null, count: { $sum: 1 }, totalPaise: { $sum: "$due" } } },
+    ]),
+    // old udhari (from before the software) is money owed by customers too
+    oldDueTotals(),
   ]);
-  // old udhari (from before the software) is money owed by customers too
-  const old = await oldDueTotals();
   return {
     count: (row?.count ?? 0) + old.count,
     totalPaise: (row?.totalPaise ?? 0) + old.totalPaise,
@@ -177,7 +188,7 @@ async function stockSummary() {
   // Added up per product first, so the product (category) is looked up once per product
   // and not once per size. This keeps the dashboard fast when there are thousands of sizes.
   const qty = { $max: ["$currentStock", 0] };
-  const byCategory = await Variant.aggregate([
+   const byCategoryQuery = Variant.aggregate([
     { $match: { status: "active" } },
     {
       $group: {
@@ -230,7 +241,7 @@ async function stockSummary() {
   ]);
 
   // Only the first 20 items need their product name, so only those are looked up.
-  const noCost = await Variant.aggregate([
+    const noCostQuery = Variant.aggregate([
     { $match: { status: "active", costPaise: 0, currentStock: { $gt: 0 } } },
     { $sort: { currentStock: -1 } },
     {
@@ -261,6 +272,7 @@ async function stockSummary() {
     },
   ]);
 
+    const [byCategory, noCost] = await Promise.all([byCategoryQuery, noCostQuery]);
   const sum = (key) => byCategory.reduce((total, c) => total + c[key], 0);
   return {
     totalCostValuePaise: sum("costValuePaise"),
@@ -289,7 +301,7 @@ export async function buildDashboard(now = new Date()) {
   const monthKey = todayKey.slice(0, 7);
   const lastMonthKey = shopDateKey(r.lastMonthStart, offset).slice(0, 7);
 
-  const [
+   const [
     today,
     yesterday,
     month,
@@ -297,9 +309,7 @@ export async function buildDashboard(now = new Date()) {
     last7Days,
     dues,
     stock,
-    todayExpense,
-    monthExpense,
-    lastMonthExpense,
+    expenses,
   ] = await Promise.all([
     summarize(r.todayStart, r.tomorrowStart),
     summarize(r.yesterdayStart, r.todayStart),
@@ -308,9 +318,7 @@ export async function buildDashboard(now = new Date()) {
     lastSevenDays(r.weekStart, r.tomorrowStart, offset),
     customerDues(),
     stockSummary(),
-    expenseTotal(todayKey, todayKey),
-    expenseTotal(`${monthKey}-01`, `${monthKey}-31`),
-    expenseTotal(`${lastMonthKey}-01`, `${lastMonthKey}-31`),
+    expenseTotals(todayKey, monthKey, lastMonthKey),
   ]);
 
   // Net profit = profit before expenses minus the shop's expenses.
@@ -322,12 +330,47 @@ export async function buildDashboard(now = new Date()) {
 
   return {
     generatedAt: now.toISOString(),
-    today: withExpense(today, todayExpense),
+       today: withExpense(today, expenses.today),
     yesterday,
-    month: withExpense(month, monthExpense),
-    lastMonth: withExpense(lastMonth, lastMonthExpense),
+    month: withExpense(month, expenses.month),
+    lastMonth: withExpense(lastMonth, expenses.lastMonth),
     last7Days,
     customerDues: dues,
     stock,
   };
+}
+
+// The owner often opens the dashboard again within seconds. A recent answer is reused for
+// a short time, and two requests at the same moment share one calculation. "Refresh" asks
+// for fresh numbers (fresh: true). Switched off when testing (DASHBOARD_CACHE_MS=0).
+const cacheMs = () => {
+  const n = Number(process.env.DASHBOARD_CACHE_MS);
+  if (Number.isFinite(n)) return n;
+  return process.env.NODE_ENV === "test" ? 0 : 20000;
+};
+let cached = null; // { at, data }
+let inflight = null;
+
+export async function buildDashboardCached({ fresh = false } = {}) {
+  const ttl = cacheMs();
+  if (!fresh && ttl > 0 && cached && Date.now() - cached.at < ttl) {
+    return { data: cached.data, source: "cache", ms: 0 };
+  }
+  if (!inflight) {
+    const started = performance.now();
+    inflight = buildDashboard()
+      .then((data) => {
+        cached = { at: Date.now(), data };
+        return { data, source: "database", ms: Math.round(performance.now() - started) };
+      })
+      .finally(() => {
+        inflight = null;
+      });
+  }
+  return inflight;
+}
+
+export function clearDashboardCache() {
+  cached = null;
+  inflight = null;
 }

@@ -129,7 +129,9 @@ export async function ownerRequest(
 export const ownerGet = (path, options) =>
   ownerRequest('GET', path, undefined, options)
 
-export const fetchOwnerDashboard = () => ownerGet('/dashboard')
+// fresh = true skips the server's short-term memory (used by the Refresh button).
+export const fetchOwnerDashboard = ({ fresh = false } = {}) =>
+  ownerGet(fresh ? '/dashboard?fresh=1' : '/dashboard')
 
 // Downloads a file from the owner area (the full backup). Returns { blob, filename }.
 export async function ownerDownload(

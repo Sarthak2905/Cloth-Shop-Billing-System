@@ -34,8 +34,9 @@ export function ownerOldDuesRouter() {
         if (query.status === "open" && dueOf(d) <= 0) return false;
         if (query.status === "closed" && dueOf(d) > 0) return false;
         if (!q) return true;
-        return (
+               return (
           d.customerName.toLowerCase().includes(q) ||
+          (d.address ?? "").toLowerCase().includes(q) ||
           (digits.length >= 3 && (d.phone ?? "").includes(digits))
         );
       });

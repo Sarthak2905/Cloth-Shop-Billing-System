@@ -16,14 +16,14 @@ export function loadDashboard({ force = false } = {}) {
   if (!force && cache && Date.now() - cache.at < FRESH_MS) {
     return Promise.resolve(cache.data)
   }
-  const request = fetchOwnerDashboard()
-    .then((data) => {
-      cache = { data, at: Date.now() }
-      return data
-    })
-    .finally(() => {
-      if (inflight === request) inflight = null
-    })
+    const request = fetchOwnerDashboard({ fresh: force })
+      .then((data) => {
+        cache = { data, at: Date.now() }
+        return data
+      })
+      .finally(() => {
+        if (inflight === request) inflight = null
+      })
   inflight = request
   return request
 }

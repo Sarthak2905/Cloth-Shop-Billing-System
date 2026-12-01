@@ -15,6 +15,7 @@ export const oldDueCreateSchema = z
   .object({
     customerName: z.string().trim().min(1, "Enter the customer name").max(100),
     phone: text(20).optional(),
+    address: text(200).optional(),
     amountPaise: paise,
     date: realDate,
     note: text(200).optional(),

@@ -47,7 +47,7 @@ function LayoutBody() {
                         </span>
                         Clothing POS
                     </h1>
-                    <nav className="order-last flex w-full gap-1 overflow-x-auto md:order-none md:w-auto md:min-w-0 md:flex-1">
+                    <nav className="order-last flex w-full gap-1 overflow-x-auto md:order-0 md:w-auto md:min-w-0 md:flex-1">
                         {LINKS.map(([to, label]) => (
                             <NavLink key={to} to={to} className={linkClass}>
                                 {label}

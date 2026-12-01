@@ -20,6 +20,7 @@ const emptyForm = () => ({ date: dateKey(), category: 'rent', amount: '', method
 export default function OwnerExpensesPage() {
     const [period, setPeriod] = useState('month')
     const [value, setValue] = useState(() => defaultPeriodValue('month'))
+    const [toValue, setToValue] = useState(() => defaultPeriodValue('day'))
     const [summary, setSummary] = useState(null)
     const [list, setList] = useState(null)
     const [error, setError] = useState('')
@@ -34,11 +35,15 @@ export default function OwnerExpensesPage() {
     const [cancelReason, setCancelReason] = useState('')
 
     const load = useCallback(async () => {
-        if (!value) return
+        if (!value || (period === 'range' && !toValue)) return
+        if (period === 'range' && toValue < value) {
+            setError('The "To" date must be on or after the "From" date')
+            return
+        }
         setLoading(true)
         setError('')
         try {
-            const range = periodRange(period, value)
+            const range = period === 'range' ? { from: value, to: toValue } : periodRange(period, value)
             const [s, l] = await Promise.all([expenseSummary(range), listExpenses(range)])
             setSummary(s)
             setList(l)
@@ -47,7 +52,7 @@ export default function OwnerExpensesPage() {
         } finally {
             setLoading(false)
         }
-    }, [period, value])
+    }, [period, value, toValue])
 
     useEffect(() => {
         load()
@@ -55,7 +60,8 @@ export default function OwnerExpensesPage() {
 
     function changePeriod(next) {
         setPeriod(next)
-        setValue(defaultPeriodValue(next))
+        setValue(defaultPeriodValue(next === 'range' ? 'day' : next))
+        if (next === 'range') setToValue(defaultPeriodValue('day'))
     }
 
     const setField = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }))
@@ -122,6 +128,8 @@ export default function OwnerExpensesPage() {
             setError(err.message || 'Could not cancel the expense')
         }
     }
+
+    const valueLabel = period === 'day' ? 'Day' : period === 'range' ? 'From' : period === 'month' ? 'Month' : 'Year'
 
     return (
         <div className="space-y-4" data-testid="owner-expenses">
@@ -192,11 +200,12 @@ export default function OwnerExpensesPage() {
                     <FormField label="Show" htmlFor="exp-period">
                         <select id="exp-period" className={inputClass} value={period} onChange={(e) => changePeriod(e.target.value)}>
                             <option value="day">One day</option>
+                            <option value="range">Date range</option>
                             <option value="month">One month</option>
                             <option value="year">One year</option>
                         </select>
                     </FormField>
-                    <FormField label={period === 'day' ? 'Day' : period === 'month' ? 'Month' : 'Year'} htmlFor="exp-value">
+                    <FormField label={valueLabel} htmlFor="exp-value">
                         {period === 'year' ? (
                             <input
                                 id="exp-value"
@@ -210,13 +219,24 @@ export default function OwnerExpensesPage() {
                         ) : (
                             <input
                                 id="exp-value"
-                                type={period === 'day' ? 'date' : 'month'}
+                                type={period === 'day' || period === 'range' ? 'date' : 'month'}
                                 className={inputClass}
                                 value={value}
                                 onChange={(e) => setValue(e.target.value)}
                             />
                         )}
                     </FormField>
+                    {period === 'range' && (
+                        <FormField label="To" htmlFor="exp-to">
+                            <input
+                                id="exp-to"
+                                type="date"
+                                className={inputClass}
+                                value={toValue}
+                                onChange={(e) => setToValue(e.target.value)}
+                            />
+                        </FormField>
+                    )}
                     <button type="button" className={secondaryButton} onClick={load} disabled={loading}>
                         {loading ? 'Loading…' : 'Refresh'}
                     </button>
