@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
+import { loanCreateV2Schema } from "../domain/loanSchemas.js";
 import { cancelSchema } from "../domain/supplierSchemas.js";
 import { conflict, notFound } from "../errors.js";
 import { asyncHandler } from "../http/asyncHandler.js";
@@ -15,6 +16,11 @@ import {
   publicLoanPayment,
 } from "../models/Loan.js";
 import { audit } from "../services/audit.js";
+import {
+  createLoanV2,
+  publicRow,
+  scheduleTotals,
+} from "../services/loanService.js";
 import {
   balanceSheet,
   cashBook,
@@ -268,6 +274,34 @@ export function ownerAccountsRouter() {
   router.post(
     "/loans",
     asyncHandler(async (req, res) => {
+      // A loan with a category (flat, reducing, daily, interest-free) is made by the loan module.
+      if (req.body?.category && req.body.category !== "simple") {
+        const data = parse(loanCreateV2Schema, req.body);
+        const made = await createLoanV2(data, req.user?.username);
+        if (made.created) {
+          await audit(req, {
+            action: "loan.created",
+            entity: "loan",
+            entityId: made.loan._id,
+            details: {
+              name: made.loan.name,
+              category: made.loan.category,
+              principalPaise: made.loan.principalPaise,
+            },
+          });
+        }
+        return res.status(made.created ? 201 : 200).json({
+          loan: publicLoan(made.loan, 0),
+          schedule: made.schedule
+            ? {
+                version: made.schedule.version,
+                totals: scheduleTotals(made.schedule.rows),
+                rows: made.schedule.rows.map(publicRow),
+              }
+            : null,
+          duplicate: !made.created,
+        });
+      }
       const data = parse(loanCreate, req.body);
       const loan = await Loan.create(data);
       await audit(req, {
@@ -312,6 +346,12 @@ export function ownerAccountsRouter() {
       const data = parse(loanPay, req.body);
       const loan = await Loan.findById(req.params.id);
       if (!loan) throw notFound("Loan not found");
+      if (loan.category && loan.category !== "simple") {
+        throw conflict(
+          "USE_LOAN_PAYMENTS",
+          "Payments on this kind of loan are recorded with the loan payment form",
+        );
+      }
       const [row] = (await loanBalances()).filter(
         (r) => r.loan._id === loan._id,
       );

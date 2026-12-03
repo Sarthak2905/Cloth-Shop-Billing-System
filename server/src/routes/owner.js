@@ -5,6 +5,7 @@ import { buildDashboardCached } from "../services/ownerDashboard.js";
 import { ownerBackupRouter } from "./ownerBackup.js";
 import { ownerExpensesRouter } from "./ownerExpenses.js";
 import { ownerAccountsRouter } from "./ownerAccounts.js";
+import { ownerLoansRouter } from "./ownerLoans.js";
 import { ownerPurchasesRouter } from "./ownerPurchases.js";
 import { ownerSuppliersRouter } from "./ownerSuppliers.js";
 import { ownerOldDuesRouter } from "./ownerOldDues.js";
@@ -32,6 +33,7 @@ export function ownerRouter(config) {
   router.use("/purchases", ownerPurchasesRouter());
   router.use("/old-udhari", ownerOldDuesRouter());
   router.use("/backup", ownerBackupRouter());
+    router.use("/loans", ownerLoansRouter());
   router.use("/", ownerAccountsRouter());
 
   return router;

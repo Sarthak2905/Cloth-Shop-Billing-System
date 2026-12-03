@@ -107,6 +107,7 @@ export default function OwnerReportsPage() {
                                 <Row key={e.category} label={categoryLabel(e.category)} value={`− ${rupees(e.totalPaise)}`} />
                             ))}
                             {d.pl.loanInterestPaise > 0 && <Row label="Loan interest" value={`− ${rupees(d.pl.loanInterestPaise)}`} />}
+                            {d.pl.loanFeesPaise > 0 && <Row label="Loan fees" value={`− ${rupees(d.pl.loanFeesPaise)}`} />}
                             <Row label="Net profit" value={<span data-testid="net-profit">{rupees(d.pl.netProfitPaise)}</span>} strong />
                         </div>
                         <p className="mt-2 text-xs text-slate-500">Stock bought in this period: {rupees(d.pl.purchasesPaise)} (not a cost until it is sold).</p>

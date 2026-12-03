@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import FormField from '../components/FormField'
+import LoanAddForm from '../components/LoanAddForm'
+import LoanDetails from '../components/LoanDetails'
 import { dangerButton, inputClass, primaryButton, secondaryButton } from '../components/styles'
 import { cancelLoanPayment, createLoan, listLoans, payLoan, updateLoan } from '../owner/accountsApi'
 import { METHODS, dateKey, methodLabel, rupeesToPaise } from '../owner/expenseUtils'
 import { rupees } from '../owner/format'
+import { LOAN_CATEGORIES, categoryName } from '../owner/loanUtils'
 
 const emptyLoan = { name: '', lender: '', outstanding: '', emi: '', emiDay: '5' }
 
@@ -17,6 +20,8 @@ export function daysToEmi(emiDay, now = new Date()) {
 export default function OwnerLoansPage() {
     const [loans, setLoans] = useState(null)
     const [error, setError] = useState('')
+    const [category, setCategory] = useState('simple')
+    const [openId, setOpenId] = useState(null)
     const [form, setForm] = useState(emptyLoan)
     const [formError, setFormError] = useState('')
     const [payFor, setPayFor] = useState(null)
@@ -84,20 +89,40 @@ export default function OwnerLoansPage() {
     const setF = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
     const owed = (loans ?? []).filter((l) => l.status === 'active').reduce((s, l) => s + l.outstandingPaise, 0)
 
+    if (openId) {
+        return (
+            <div data-testid="owner-loans">
+                <LoanDetails loanId={openId} onBack={() => { setOpenId(null); load() }} onChanged={load} />
+            </div>
+        )
+    }
+
     return (
         <div className="space-y-4" data-testid="owner-loans">
-            <form onSubmit={add} className="space-y-3 rounded-xl bg-white p-4 shadow-sm">
+            <div className="space-y-3 rounded-xl bg-white p-4 shadow-sm">
                 <h3 className="text-base font-semibold">Add a loan</h3>
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                    <FormField label="Name" htmlFor="loan-name"><input id="loan-name" className={inputClass} value={form.name} onChange={setF('name')} placeholder="e.g. Shop loan" /></FormField>
-                    <FormField label="Bank / lender" htmlFor="loan-lender"><input id="loan-lender" className={inputClass} value={form.lender} onChange={setF('lender')} /></FormField>
-                    <FormField label="Still owed today (₹)" htmlFor="loan-out"><input id="loan-out" inputMode="decimal" className={inputClass} value={form.outstanding} onChange={setF('outstanding')} /></FormField>
-                    <FormField label="EMI (₹)" htmlFor="loan-emi"><input id="loan-emi" inputMode="decimal" className={inputClass} value={form.emi} onChange={setF('emi')} /></FormField>
-                    <FormField label="EMI day of month" htmlFor="loan-day"><input id="loan-day" inputMode="numeric" className={inputClass} value={form.emiDay} onChange={setF('emiDay')} /></FormField>
-                </div>
-                {formError && <p role="alert" className="rounded-lg bg-red-50 p-2 text-sm text-red-700">{formError}</p>}
-                <button type="submit" className={primaryButton} disabled={!form.name.trim()}>Add loan</button>
-            </form>
+                <FormField label="Kind of loan" htmlFor="loan-kind">
+                    <select id="loan-kind" className={inputClass} value={category} onChange={(e) => setCategory(e.target.value)}>
+                        {LOAN_CATEGORIES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                    </select>
+                </FormField>
+                {category !== 'simple' && (
+                    <LoanAddForm key={category} category={category} onCreated={(loan) => { load(); setOpenId(loan.id) }} />
+                )}
+                {category === 'simple' && (
+                    <form onSubmit={add} className="space-y-3">
+                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                            <FormField label="Name" htmlFor="loan-name"><input id="loan-name" className={inputClass} value={form.name} onChange={setF('name')} placeholder="e.g. Shop loan" /></FormField>
+                            <FormField label="Bank / lender" htmlFor="loan-lender"><input id="loan-lender" className={inputClass} value={form.lender} onChange={setF('lender')} /></FormField>
+                            <FormField label="Still owed today (₹)" htmlFor="loan-out"><input id="loan-out" inputMode="decimal" className={inputClass} value={form.outstanding} onChange={setF('outstanding')} /></FormField>
+                            <FormField label="EMI (₹)" htmlFor="loan-emi"><input id="loan-emi" inputMode="decimal" className={inputClass} value={form.emi} onChange={setF('emi')} /></FormField>
+                            <FormField label="EMI day of month" htmlFor="loan-day"><input id="loan-day" inputMode="numeric" className={inputClass} value={form.emiDay} onChange={setF('emiDay')} /></FormField>
+                        </div>
+                        {formError && <p role="alert" className="rounded-lg bg-red-50 p-2 text-sm text-red-700">{formError}</p>}
+                        <button type="submit" className={primaryButton} disabled={!form.name.trim()}>Add loan</button>
+                    </form>
+                )}
+            </div>
 
             <section className="space-y-2 rounded-xl bg-white p-4 shadow-sm">
                 <h3 className="text-base font-semibold">Loans</h3>
@@ -106,24 +131,30 @@ export default function OwnerLoansPage() {
                 {loans && loans.length === 0 && <p className="text-sm text-slate-500">No loans added.</p>}
                 <ul className="space-y-2">
                     {(loans ?? []).map((l) => {
-                        const days = l.status === 'active' && l.emiPaise > 0 ? daysToEmi(l.emiDay) : null
+                        const modern = l.category && l.category !== 'simple'
+                        const days = !modern && l.status === 'active' && l.emiPaise > 0 ? daysToEmi(l.emiDay) : null
                         return (
                             <li key={l.id} className="rounded-lg border border-slate-200 p-3">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                     <div>
                                         <p className="font-medium">{l.name}{l.lender ? ` · ${l.lender}` : ''}{l.status === 'closed' ? ' (closed)' : ''}</p>
-                                        <p className="text-xs text-slate-500">
-                                            EMI {rupees(l.emiPaise)} on day {l.emiDay}
-                                            {days !== null && <span className={days <= 3 ? ' font-semibold text-red-600' : ''}> · next in {days === 0 ? 'today' : `${days} day${days === 1 ? '' : 's'}`}</span>}
-                                        </p>
+                                        {modern ? (
+                                            <p className="text-xs text-slate-500"><span>{categoryName(l.category)}</span>{l.emiPaise > 0 && <span> · EMI {rupees(l.emiPaise)}</span>}</p>
+                                        ) : (
+                                            <p className="text-xs text-slate-500">
+                                                EMI {rupees(l.emiPaise)} on day {l.emiDay}
+                                                {days !== null && <span className={days <= 3 ? ' font-semibold text-red-600' : ''}> · next in {days === 0 ? 'today' : `${days} day${days === 1 ? '' : 's'}`}</span>}
+                                            </p>
+                                        )}
                                     </div>
                                     <div className="flex items-center gap-2">
                                         <span className="font-semibold">Owed {rupees(l.outstandingPaise)}</span>
-                                        {l.status === 'active' && <button type="button" className={primaryButton} onClick={() => { setPayFor(payFor === l.id ? null : l.id); setPayError('') }}>Pay EMI</button>}
-                                        <button type="button" className={secondaryButton} onClick={async () => { await updateLoan(l.id, { status: l.status === 'active' ? 'closed' : 'active' }); load() }}>{l.status === 'active' ? 'Close' : 'Reopen'}</button>
+                                        {modern && <button type="button" className={primaryButton} onClick={() => setOpenId(l.id)}>Open</button>}
+                                        {!modern && l.status === 'active' && <button type="button" className={primaryButton} onClick={() => { setPayFor(payFor === l.id ? null : l.id); setPayError('') }}>Pay EMI</button>}
+                                        {!modern && <button type="button" className={secondaryButton} onClick={async () => { await updateLoan(l.id, { status: l.status === 'active' ? 'closed' : 'active' }); load() }}>{l.status === 'active' ? 'Close' : 'Reopen'}</button>}
                                     </div>
                                 </div>
-                                {payFor === l.id && (
+                                {!modern && payFor === l.id && (
                                     <form onSubmit={submitPay} className="mt-2 grid gap-2 sm:grid-cols-5">
                                         <input aria-label="EMI date" type="date" className={inputClass} value={pay.date} onChange={(e) => setPay({ ...pay, date: e.target.value })} />
                                         <input aria-label="Principal paid" inputMode="decimal" placeholder="Principal ₹" className={inputClass} value={pay.principal} onChange={(e) => setPay({ ...pay, principal: e.target.value })} />
@@ -133,7 +164,7 @@ export default function OwnerLoansPage() {
                                         {payError && <p role="alert" className="rounded-lg bg-red-50 p-2 text-sm text-red-700 sm:col-span-5">{payError}</p>}
                                     </form>
                                 )}
-                                {l.payments.length > 0 && (
+                                {!modern && l.payments.length > 0 && (
                                     <ul className="mt-2 text-sm">
                                         {l.payments.map((p) => (
                                             <li key={p.id} className={`flex flex-wrap items-center justify-between gap-2 py-0.5 ${p.status === 'cancelled' ? 'text-slate-400 line-through' : ''}`}>

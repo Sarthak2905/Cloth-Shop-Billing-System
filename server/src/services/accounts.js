@@ -134,20 +134,45 @@ export async function moneyMovements(from, to) {
   ]);
   for (const r of oldReceipts) add(r._id.d, "old udhari", r._id.m, "in", r.t);
 
-  const loanPays = await LoanPayment.aggregate([
-    { $match: { status: "active", date: dayRange } },
-    {
-      $group: {
-        _id: { d: "$date", m: "$method" },
-        t: {
-          $sum: {
-            $add: ["$principalPaise", { $ifNull: ["$interestPaise", 0] }],
-          },
-        },
-      },
-    },
-  ]);
-  for (const r of loanPays) add(r._id.d, "loans", r._id.m, "out", r.t);
+   const loanPays = await LoanPayment.aggregate([
+     { $match: { status: "active", date: dayRange } },
+     {
+       $group: {
+         _id: { d: "$date", m: "$method" },
+         // principal and interest, and (newer loans) the late fee and any charges
+         t: {
+           $sum: {
+             $add: [
+               "$principalPaise",
+               { $ifNull: ["$interestPaise", 0] },
+               { $ifNull: ["$lateFeePaise", 0] },
+               { $ifNull: ["$chargesPaise", 0] },
+             ],
+           },
+         },
+       },
+     },
+   ]);
+   for (const r of loanPays) add(r._id.d, "loans", r._id.m, "out", r.t);
+
+   // money borrowed and put into the shop's cash or bank. Only when the owner said where it went
+   // (receivedMethod). The cash book never looks before its start date, so older loans are
+   // already inside the opening balance.
+   const borrowed = await Loan.aggregate([
+     {
+       $match: {
+         receivedMethod: { $in: ["cash", "upi", "bank"] },
+         loanTakenDate: dayRange,
+       },
+     },
+     {
+       $group: {
+         _id: { d: "$loanTakenDate", m: "$receivedMethod" },
+         t: { $sum: "$principalPaise" },
+       },
+     },
+   ]);
+   for (const r of borrowed) add(r._id.d, "loan received", r._id.m, "in", r.t);
 
   return rows;
 }
@@ -262,25 +287,37 @@ export async function profitLoss({ from, to }) {
     },
   ]);
   const s = sales ?? {};
-  const [exp, interest, bought] = await Promise.all([
-    Expense.aggregate([
-      { $match: { status: "active", date: { $gte: from, $lte: to } } },
-      { $group: { _id: "$category", totalPaise: { $sum: "$amountPaise" } } },
-      { $sort: { totalPaise: -1 } },
-    ]),
-    LoanPayment.aggregate([
-      { $match: { status: "active", date: { $gte: from, $lte: to } } },
-      {
-        $group: { _id: null, t: { $sum: { $ifNull: ["$interestPaise", 0] } } },
-      },
-    ]),
-    Purchase.aggregate([
-      { $match: { status: "active", date: { $gte: from, $lte: to } } },
-      { $group: { _id: null, t: { $sum: "$totalPaise" } } },
-    ]),
-  ]);
+    const [exp, interest, bought] = await Promise.all([
+      Expense.aggregate([
+        { $match: { status: "active", date: { $gte: from, $lte: to } } },
+        { $group: { _id: "$category", totalPaise: { $sum: "$amountPaise" } } },
+        { $sort: { totalPaise: -1 } },
+      ]),
+      LoanPayment.aggregate([
+        { $match: { status: "active", date: { $gte: from, $lte: to } } },
+        {
+          $group: {
+            _id: null,
+            t: { $sum: { $ifNull: ["$interestPaise", 0] } },
+            fees: {
+              $sum: {
+                $add: [
+                  { $ifNull: ["$lateFeePaise", 0] },
+                  { $ifNull: ["$chargesPaise", 0] },
+                ],
+              },
+            },
+          },
+        },
+      ]),
+      Purchase.aggregate([
+        { $match: { status: "active", date: { $gte: from, $lte: to } } },
+        { $group: { _id: null, t: { $sum: "$totalPaise" } } },
+      ]),
+    ]);
   const expensePaise = exp.reduce((x, r) => x + r.totalPaise, 0);
   const loanInterestPaise = interest[0]?.t ?? 0;
+  const loanFeesPaise = interest[0]?.fees ?? 0; // late fees and prepayment charges
   const netPaise = s.netPaise ?? 0;
   const costPaise = s.costPaise ?? 0;
   const grossProfitPaise = netPaise - costPaise;
@@ -299,7 +336,10 @@ export async function profitLoss({ from, to }) {
       totalPaise: r.totalPaise,
     })),
     loanInterestPaise,
-    netProfitPaise: grossProfitPaise - expensePaise - loanInterestPaise,
+    loanInterestPaise,
+    loanFeesPaise,
+    netProfitPaise:
+      grossProfitPaise - expensePaise - loanInterestPaise - loanFeesPaise,
     purchasesPaise: bought[0]?.t ?? 0, // stock bought in the period (information only)
   };
 }

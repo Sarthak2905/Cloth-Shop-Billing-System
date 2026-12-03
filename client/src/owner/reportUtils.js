@@ -34,7 +34,12 @@ export function reportRows({ range, pl, gst, book }) {
     ['Gross profit', rs(pl.grossProfitPaise)],
   ]
   for (const e of pl.expenseByCategory) rows.push([`Expense: ${e.category}`, rs(e.totalPaise)])
-  rows.push(['Loan interest', rs(pl.loanInterestPaise)], ['Net profit', rs(pl.netProfitPaise)], [])
+    rows.push(
+      ['Loan interest', rs(pl.loanInterestPaise)],
+      ['Loan fees', rs(pl.loanFeesPaise ?? 0)],
+      ['Net profit', rs(pl.netProfitPaise)],
+      [],
+    )
   rows.push(['GST COLLECTED'], ['Rate %', 'Taxable', 'GST'])
   for (const g of gst.byRate) rows.push([g.ratePercent, rs(g.taxablePaise), rs(g.taxPaise)])
   rows.push(['Total', rs(gst.taxablePaise), rs(gst.taxPaise)], [])

@@ -12,6 +12,7 @@ import "./Purchase.js";
 import "./SupplierPayment.js";
 import "./OldDue.js";
 import "./Loan.js";
+import "./LoanSchedule.js";
 import "./AccountConfig.js";
 import "./Asset.js";
 import { Sale } from "./Sale.js";
