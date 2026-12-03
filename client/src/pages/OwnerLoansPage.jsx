@@ -6,6 +6,7 @@ import { dangerButton, inputClass, primaryButton, secondaryButton } from '../com
 import { cancelLoanPayment, createLoan, listLoans, payLoan, updateLoan } from '../owner/accountsApi'
 import { METHODS, dateKey, methodLabel, rupeesToPaise } from '../owner/expenseUtils'
 import { rupees } from '../owner/format'
+import { deleteLoan, listHiddenLoans, restoreLoan } from '../owner/loanApi'
 import { LOAN_CATEGORIES, categoryName } from '../owner/loanUtils'
 
 const emptyLoan = { name: '', lender: '', outstanding: '', emi: '', emiDay: '5' }
@@ -29,6 +30,9 @@ export default function OwnerLoansPage() {
     const [payError, setPayError] = useState('')
     const [cancelId, setCancelId] = useState(null)
     const [reason, setReason] = useState('')
+    const [deleteId, setDeleteId] = useState(null)
+    const [showHidden, setShowHidden] = useState(false)
+    const [hidden, setHidden] = useState([])
 
     const load = useCallback(async () => {
         try {
@@ -40,6 +44,39 @@ export default function OwnerLoansPage() {
     useEffect(() => {
         load()
     }, [load])
+
+    const loadHidden = useCallback(async () => {
+        try {
+            setHidden((await listHiddenLoans()).items)
+        } catch (err) {
+            setError(err.message || 'Could not load the loans')
+        }
+    }, [])
+    useEffect(() => {
+        if (showHidden) loadHidden()
+    }, [showHidden, loadHidden])
+
+    async function confirmDelete(id) {
+        try {
+            await deleteLoan(id)
+            setDeleteId(null)
+            await load()
+            if (showHidden) await loadHidden()
+        } catch (err) {
+            setDeleteId(null)
+            setError(err.message || 'Could not delete the loan')
+        }
+    }
+
+    async function restore(id) {
+        try {
+            await restoreLoan(id)
+            await load()
+            await loadHidden()
+        } catch (err) {
+            setError(err.message || 'Could not bring the loan back')
+        }
+    }
 
     async function add(event) {
         event.preventDefault()
@@ -152,6 +189,13 @@ export default function OwnerLoansPage() {
                                         {modern && <button type="button" className={primaryButton} onClick={() => setOpenId(l.id)}>Open</button>}
                                         {!modern && l.status === 'active' && <button type="button" className={primaryButton} onClick={() => { setPayFor(payFor === l.id ? null : l.id); setPayError('') }}>Pay EMI</button>}
                                         {!modern && <button type="button" className={secondaryButton} onClick={async () => { await updateLoan(l.id, { status: l.status === 'active' ? 'closed' : 'active' }); load() }}>{l.status === 'active' ? 'Close' : 'Reopen'}</button>}
+                                        {(l.status === 'closed' || l.payments.length === 0) && (deleteId === l.id ? (
+                                            <span className="flex items-center gap-2">
+                                                <span className="text-xs text-slate-600">{l.payments.length === 0 ? 'Delete this loan?' : 'Hide this closed loan? Its payments stay in your reports.'}</span>
+                                                <button type="button" className={dangerButton} onClick={() => confirmDelete(l.id)}>Yes, delete</button>
+                                                <button type="button" className={secondaryButton} onClick={() => setDeleteId(null)}>No</button>
+                                            </span>
+                                        ) : <button type="button" className={dangerButton} onClick={() => setDeleteId(l.id)}>Delete</button>)}
                                     </div>
                                 </div>
                                 {!modern && payFor === l.id && (
@@ -183,6 +227,20 @@ export default function OwnerLoansPage() {
                         )
                     })}
                 </ul>
+                <label className="flex items-center gap-2 pt-2 text-sm text-slate-600">
+                    <input type="checkbox" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} /> Show deleted loans
+                </label>
+                {showHidden && hidden.length === 0 && <p className="text-sm text-slate-500">No deleted loans.</p>}
+                {showHidden && (
+                    <ul className="space-y-1 text-sm text-slate-500">
+                        {hidden.map((l) => (
+                            <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 p-2">
+                                <span>{l.name}{l.lender ? ` · ${l.lender}` : ''}</span>
+                                <button type="button" className={secondaryButton} onClick={() => restore(l.id)}>Bring back</button>
+                            </li>
+                        ))}
+                    </ul>
+                )}
             </section>
         </div>
     )

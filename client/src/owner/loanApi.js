@@ -18,3 +18,10 @@ export const payLoanV2 = (id, data) => ownerRequest('POST', `/loans/${id}/paymen
 export const reverseLoanPayment = (paymentId, reason) =>
   ownerRequest('POST', `/loans/payments/${paymentId}/reverse`, { reason })
 export const getLoanReceipt = (paymentId) => ownerRequest('GET', `/loans/payments/${paymentId}/receipt`)
+
+
+
+// "Delete" a loan: a loan with no payments is removed, a closed loan with payments is hidden.
+export const deleteLoan = (id) => ownerRequest('DELETE', `/loans/${id}`)
+export const restoreLoan = (id) => ownerRequest('POST', `/loans/${id}/restore`)
+export const listHiddenLoans = () => ownerRequest('GET', '/loans?archived=1')

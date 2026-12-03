@@ -326,6 +326,17 @@ export const MR = {
     'रकमा आकड्यात आणि EMI चा दिवस १ ते २८ मध्ये लिहा',
   'Could not load the loans': 'कर्जे लोड होऊ शकली नाहीत',
   'Could not save the loan': 'कर्ज जतन झाले नाही',
+  'Delete this loan?': 'हे कर्ज काढून टाकायचे?',
+  'Hide this closed loan? Its payments stay in your reports.':
+    'हे बंद कर्ज लपवायचे? त्याचे भरणे तुमच्या अहवालात तसेच राहतील.',
+  'Yes, delete': 'होय, काढून टाका',
+  'Show deleted loans': 'काढून टाकलेली कर्जे दाखवा',
+  'No deleted loans.': 'काढून टाकलेले कर्ज नाही.',
+  'Bring back': 'परत आणा',
+  'Could not delete the loan': 'कर्ज काढून टाकता आले नाही',
+  'Could not bring the loan back': 'कर्ज परत आणता आले नाही',
+  'Close this loan first. A loan that has payments can be deleted only after it is closed':
+    'आधी हे कर्ज बंद करा. भरणे असलेले कर्ज बंद केल्यानंतरच काढून टाकता येते',
 
   // ---- Loans: bank, flat, daily and interest-free (add form, details, payments) ----
   'Kind of loan': 'कर्जाचा प्रकार',

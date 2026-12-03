@@ -248,3 +248,46 @@ test("only the admin can use it", async () => {
   const res = await send("post", cashier.token, "/api/owner/loans", reducing);
   expect(res.status).toBe(403);
 });
+
+test("delete: a loan with no payments is removed; a closed loan with payments is hidden and can be restored", async () => {
+  const { token } = await admin();
+  const a = (await send("post", token, "/api/owner/loans", reducing)).body.loan;
+  const gone = await send("delete", token, `/api/owner/loans/${a.id}`);
+  expect(gone.body).toEqual({ deleted: true, archived: false });
+  expect(await Loan.countDocuments({ _id: a.id })).toBe(0);
+  expect(await LoanSchedule.countDocuments({ loanId: a.id })).toBe(0);
+
+  const b = (
+    await send("post", token, "/api/owner/loans", {
+      ...reducing,
+      name: "Second",
+    })
+  ).body.loan;
+  const pay = await send("post", token, `/api/owner/loans/${b.id}/payments`, {
+    kind: "emi",
+    amountPaise: 888488,
+    method: "bank",
+    date: "2026-12-04",
+  });
+  expect(pay.status).toBe(201);
+  const early = await send("delete", token, `/api/owner/loans/${b.id}`);
+  expect(early.status).toBe(409);
+  expect(early.body.error.code).toBe("CLOSE_FIRST");
+
+  const close = await send("post", token, `/api/owner/loans/${b.id}/payments`, {
+    kind: "closure",
+    method: "bank",
+    date: "2026-12-04",
+  });
+  expect(close.status).toBe(201);
+  const hid = await send("delete", token, `/api/owner/loans/${b.id}`);
+  expect(hid.body).toEqual({ deleted: false, archived: true });
+  expect((await get(token, "/api/owner/loans")).body.items).toHaveLength(0);
+  expect(
+    (await get(token, "/api/owner/loans?archived=1")).body.items,
+  ).toHaveLength(1);
+  expect(
+    await send("post", token, `/api/owner/loans/${b.id}/restore`),
+  ).toHaveProperty("status", 200);
+  expect((await get(token, "/api/owner/loans")).body.items).toHaveLength(1);
+});

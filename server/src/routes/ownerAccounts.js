@@ -15,6 +15,7 @@ import {
   publicLoan,
   publicLoanPayment,
 } from "../models/Loan.js";
+import { LoanSchedule } from "../models/LoanSchedule.js";
 import { audit } from "../services/audit.js";
 import {
   createLoanV2,
@@ -254,7 +255,11 @@ export function ownerAccountsRouter() {
   router.get(
     "/loans",
     asyncHandler(async (req, res) => {
-      const rows = await loanBalances();
+      // hidden ("deleted") loans only show when asked for: ?archived=1
+      const wantHidden = req.query.archived === "1";
+      const rows = (await loanBalances()).filter(
+        (r) => Boolean(r.loan.archivedAt) === wantHidden,
+      );
       const ids = rows.map((r) => r.loan._id);
       const pays = await LoanPayment.find({ loanId: { $in: ids } }).sort({
         date: -1,
@@ -311,6 +316,60 @@ export function ownerAccountsRouter() {
         details: { name: loan.name, outstandingPaise: loan.outstandingPaise },
       });
       res.status(201).json({ loan: publicLoan(loan, 0) });
+    }),
+  );
+
+  // "Delete" a loan. A loan with no payments (a mistake) is removed for good. A closed loan that
+  // has payments is only hidden, because its payments are already in the cash book and reports.
+  router.delete(
+    "/loans/:id",
+    asyncHandler(async (req, res) => {
+      const loan = await Loan.findById(req.params.id);
+      if (!loan) throw notFound("Loan not found");
+      const payments = await LoanPayment.countDocuments({ loanId: loan._id });
+      if (payments === 0) {
+        await LoanSchedule.deleteMany({ loanId: loan._id });
+        await Loan.deleteOne({ _id: loan._id });
+        await audit(req, {
+          action: "loan.deleted",
+          entity: "loan",
+          entityId: loan._id,
+          details: { name: loan.name },
+        });
+        return res.json({ deleted: true, archived: false });
+      }
+      if (loan.status !== "closed") {
+        throw conflict(
+          "CLOSE_FIRST",
+          "Close this loan first. A loan that has payments can be deleted only after it is closed",
+        );
+      }
+      loan.archivedAt = new Date();
+      await loan.save();
+      await audit(req, {
+        action: "loan.archived",
+        entity: "loan",
+        entityId: loan._id,
+        details: { name: loan.name },
+      });
+      res.json({ deleted: false, archived: true });
+    }),
+  );
+
+  router.post(
+    "/loans/:id/restore",
+    asyncHandler(async (req, res) => {
+      const loan = await Loan.findById(req.params.id);
+      if (!loan) throw notFound("Loan not found");
+      loan.archivedAt = null;
+      await loan.save();
+      await audit(req, {
+        action: "loan.restored",
+        entity: "loan",
+        entityId: loan._id,
+        details: { name: loan.name },
+      });
+      res.json({ loan: publicLoan(loan, 0) });
     }),
   );
 

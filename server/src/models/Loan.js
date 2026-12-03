@@ -94,6 +94,8 @@ const loanSchema = new mongoose.Schema(
     scheduleVersion: { type: Number, default: 1 },
     scheduleIndicative: { type: Boolean, default: false }, // daily loans: the schedule is an estimate
     createdBy: { type: String, default: "" },
+    // a closed loan the owner "deleted": hidden from the list, but its payments stay in the books
+    archivedAt: { type: Date, default: null },
     // sent by the screen once per form: a double click or a retry cannot create the loan twice
     requestId: { type: String, unique: true, sparse: true },
   },
@@ -195,6 +197,7 @@ export const publicLoan = (l, paidPrincipalPaise = 0) => ({
   emiDay: l.emiDay,
   note: l.note ?? "",
   status: l.status,
+  archived: Boolean(l.archivedAt),
   startOutstandingPaise: l.outstandingPaise,
   outstandingPaise: l.outstandingPaise - paidPrincipalPaise,
 });
